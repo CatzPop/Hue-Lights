@@ -98,6 +98,18 @@ def trigger_effect(b, event_type):
         print(f"[Lights] Alert type '{event_type}' has no configured effect. Skipping.")
         return
 
+    # Off lights mean the user is asleep: never turn them on for an alert.
+    # If we can't read the state, skip too rather than risk waking them.
+    try:
+        state = b.get_group(GROUP_ID)
+        lights_on = state['state']['any_on']
+    except Exception as e:
+        print(f"[Lights] Could not read light state ({e}). Skipping alert: {event_type}")
+        return
+    if not lights_on:
+        print(f"[Lights] Lights are off. Skipping alert: {event_type}")
+        return
+
     print(f"[Lights] Triggering alert: {event_type}")
 
     try:

@@ -1,6 +1,6 @@
 # Hue Lights – Streamlabs Alerts for Philips Hue
 
-Flashes a Philips Hue room/zone when you get stream alerts through Streamlabs: follows, subs, bits, raids and donations. Each alert type has its own color. On startup the lights flash orange once it's connected, so you know it's working. Alerts are queued so they never overlap, and repeat follows from the same user are ignored.
+Flashes a Philips Hue room/zone when you get stream alerts through Streamlabs: follows, subs, bits, raids and donations. Each alert type has its own color. On startup the lights flash orange once it's connected, so you know it's working. Alerts are queued so they never overlap, and repeat follows from the same user are ignored. Resubs flash like new subs. If the lights are off, alerts are skipped so they never wake anyone up.
 
 ## Quick start (Pelican panel)
 1. **[Download the egg](https://raw.githubusercontent.com/CatzPop/Hue-Lights/main/egg-hue-lights.json)** (right-click → Save link as…).

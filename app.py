@@ -25,6 +25,7 @@ sio = socketio.Client(reconnection=True, reconnection_attempts=0, reconnection_d
 EVENT_HANDLERS = {
     'follow':       handle_follow,
     'subscription': handle_sub,
+    'resub':        handle_sub,
     'bits':         handle_bits,
     'raid':         handle_raid,
     'donation':     handle_donation,
