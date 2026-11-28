@@ -27,7 +27,7 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\n# Hue Lights install script: clones/updates the repo into /mnt/server.\n# Works on an empty folder AND on a folder that already has files:\n# your untracked files (config.py, .python_hue, followers.json) are kept.\nset -e\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/CatzPop/Hue-Lights.git}\"\nBRANCH=\"${BRANCH:-main}\"\n\ngit config --global --add safe.directory /mnt/server\nif [ ! -d .git ]; then\n    git init -q\n    git remote add origin \"$REPO\"\nfi\ngit remote set-url origin \"$REPO\"\ngit fetch -q origin \"$BRANCH\"\ngit checkout -q -f -B \"$BRANCH\" \"origin/$BRANCH\"\ngit branch -q --set-upstream-to=\"origin/$BRANCH\" \"$BRANCH\"\n\nexport HOME=/mnt/server\necho \"Installing python requirements into .local\"\npip install -U --prefix .local -r requirements.txt\n\necho \"Hue Lights installed from $REPO ($BRANCH).\"\n",
+            "script": "#!/bin/bash\n# Hue Lights install script: clones/updates the repo into /mnt/server.\n# Works on an empty folder AND on a folder that already has files:\n# your untracked files (config.py, .python_hue, followers.json) are kept.\nset -e\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/CatzPop/Hue-Lights.git}\"\nBRANCH=\"${BRANCH:-main}\"\n\n# Optional login for private repos/forks\nif [ -n \"${USERNAME}\" ] && [ -n \"${ACCESS_TOKEN}\" ]; then\n    REPO=\"https://${USERNAME}:${ACCESS_TOKEN}@${REPO#https://}\"\nfi\n\ngit config --global --add safe.directory /mnt/server\nif [ ! -d .git ]; then\n    git init -q\n    git remote add origin \"$REPO\"\nfi\ngit remote set-url origin \"$REPO\"\ngit fetch -q origin \"$BRANCH\"\ngit checkout -q -f -B \"$BRANCH\" \"origin/$BRANCH\"\ngit branch -q --set-upstream-to=\"origin/$BRANCH\" \"$BRANCH\"\n\nexport HOME=/mnt/server\necho \"Installing python requirements into .local\"\npip install -U --prefix .local -r requirements.txt\n\necho \"Hue Lights installed from $REPO ($BRANCH).\"\n",
             "container": "python:3.12-slim-bookworm",
             "entrypoint": "bash"
         }
@@ -110,6 +110,32 @@
                 "string"
             ],
             "sort": 6
+        },
+        {
+            "name": "Git Username",
+            "description": "Only needed if the repo is private. Leave blank otherwise.",
+            "env_variable": "USERNAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string"
+            ],
+            "sort": 7
+        },
+        {
+            "name": "Git Access Token",
+            "description": "Only needed if the repo is private. Use a GitHub fine-grained token with Contents: Read-only. Leave blank otherwise.",
+            "env_variable": "ACCESS_TOKEN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string"
+            ],
+            "sort": 8
         }
     ]
 }
