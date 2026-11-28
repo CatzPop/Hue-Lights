@@ -36,9 +36,15 @@ def get_bridge():
 # How often to retry while waiting for the bridge button to be pressed (seconds)
 PAIRING_RETRY_DELAY = 5
 
+def _is_unauthorized(response):
+    """True if the bridge rejected our saved key (Hue API error type 1)."""
+    return (isinstance(response, list) and response and isinstance(response[0], dict)
+            and response[0].get('error', {}).get('type') == 1)
+
 def pair_bridge():
     """Connect to the bridge, pairing on first run if there's no saved key yet.
-    Blocks until the bridge button is pressed (or the bridge is reachable)."""
+    Blocks until the bridge button is pressed (or the bridge is reachable).
+    Re-pairs if the bridge rejects the saved key (e.g. after a bridge reset)."""
     if not os.path.exists(HUE_KEY_PATH):
         print("==============================================")
         print("[Lights] No Hue bridge key found (first run).")
@@ -47,6 +53,12 @@ def pair_bridge():
     while True:
         try:
             b = get_bridge()
+            if _is_unauthorized(b.get_group()):
+                print("[Lights] The bridge rejected the saved key.")
+                print(f"[Lights] >> Press the button on your Hue bridge ({BRIDGE_IP}) to re-pair. <<")
+                # Overwrites .python_hue only once the button is pressed
+                b.register_app()
+                continue  # reconnect with a fresh Bridge so the new key is used
             print(f"[Lights] Connected to Hue bridge at {BRIDGE_IP}.")
             return b
         except PhueRegistrationException:
@@ -62,6 +74,9 @@ def print_groups(b):
     except Exception as e:
         print(f"[Lights] Could not list rooms/zones: {e}")
         return
+    if not isinstance(groups, dict):
+        print(f"[Lights] Could not list rooms/zones: {groups}")
+        return
     print("[Lights] Rooms/zones on your bridge (use the ID as GROUP_ID):")
     for gid, g in sorted(groups.items(), key=lambda kv: int(kv[0])):
         marker = "  <-- selected" if int(gid) == GROUP_ID else ""
@@ -70,51 +85,55 @@ def print_groups(b):
         print(f"[Lights] WARNING: GROUP_ID {GROUP_ID} was not found on the bridge. "
               f"Set GROUP_ID to one of the IDs above.")
 
-def trigger_effect(event_type):
+def set_group(b, state):
+    """Send a state to GROUP_ID and print any errors the bridge returns
+    (phue only logs them, so they'd otherwise be invisible)."""
+    for response in b.set_group(GROUP_ID, state) or []:
+        for item in response if isinstance(response, list) else [response]:
+            if isinstance(item, dict) and 'error' in item:
+                print(f"[Lights] Bridge error: {item['error'].get('description', item['error'])}")
+
+def trigger_effect(b, event_type):
     if event_type not in EFFECTS:
         print(f"[Lights] Alert type '{event_type}' has no configured effect. Skipping.")
         return
 
     print(f"[Lights] Triggering alert: {event_type}")
-    b = None
 
     try:
-        b = get_bridge()
-
         # Set the alert color first
-        b.set_group(GROUP_ID, EFFECTS[event_type])
+        set_group(b, EFFECTS[event_type])
         time.sleep(0.5)
 
         # Use the bridge's native single-pulse alert (select) for each pulse.
         # 'select' is a single breath cycle handled entirely by the bridge hardware
         # so it's rock solid and doesn't depend on our timing.
         for i in range(PULSE_COUNT):
-            b.set_group(GROUP_ID, {'alert': 'select'})
+            set_group(b, {'alert': 'select'})
             time.sleep(PULSE_DELAY)
 
     except Exception as e:
         print(f"[Lights] ERROR triggering effect: {e}")
     finally:
-        if b is not None:
-            try:
-                # Stop any ongoing alert and reset to white
-                b.set_group(GROUP_ID, {'alert': 'none'})
-                time.sleep(0.3)
-                b.set_group(GROUP_ID, DEFAULT_WHITE)
-                time.sleep(0.5)
-                b.set_group(GROUP_ID, DEFAULT_WHITE)
-                print(f"[Lights] Reset to white after: {event_type}")
-            except Exception as e:
-                print(f"[Lights] ERROR resetting to white: {e}")
+        try:
+            # Stop any ongoing alert and reset to white
+            set_group(b, {'alert': 'none'})
+            time.sleep(0.3)
+            set_group(b, DEFAULT_WHITE)
+            time.sleep(0.5)
+            set_group(b, DEFAULT_WHITE)
+            print(f"[Lights] Reset to white after: {event_type}")
+        except Exception as e:
+            print(f"[Lights] ERROR resetting to white: {e}")
 
         time.sleep(COOLDOWN_DURATION)
 
-def alert_worker(alert_queue):
+def alert_worker(alert_queue, b):
     print("[Lights] Alert worker started.")
     while True:
         event_type = alert_queue.get()
         try:
-            trigger_effect(event_type)
+            trigger_effect(b, event_type)
         except Exception as e:
             print(f"[Lights] Unhandled error in alert worker: {e}")
         finally:

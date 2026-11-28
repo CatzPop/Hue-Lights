@@ -11,11 +11,12 @@ SOCKET_URL = f"https://sockets.streamlabs.com?token={STREAMLABS_TOKEN}"
 
 # --- HUE BRIDGE ---
 # Pairs on first run (press the bridge button) and lists rooms/zones with their IDs.
-print_groups(pair_bridge())
+bridge = pair_bridge()
+print_groups(bridge)
 
 # --- QUEUE & WORKER ---
 alert_queue = queue.Queue()
-worker_thread = threading.Thread(target=alert_worker, args=(alert_queue,), daemon=True)
+worker_thread = threading.Thread(target=alert_worker, args=(alert_queue, bridge), daemon=True)
 worker_thread.start()
 
 # --- SOCKET ---
@@ -40,12 +41,19 @@ def on_connect():
         startup_flashed = True
         alert_queue.put('startup')
 
+@sio.on('connect_error')
+def on_connect_error(data):
+    print(f"[Socket] Could not connect to Streamlabs ({data}). Retrying...")
+
 @sio.on('disconnect')
 def on_disconnect():
     print("[Socket] Disconnected. Will attempt to reconnect...")
 
 @sio.on('event')
 def on_event(data):
+    if not isinstance(data, dict):
+        print(f"[Socket] Ignoring malformed event: {data!r}")
+        return
     event_type = data.get('type')
     if event_type in EVENT_HANDLERS:
         EVENT_HANDLERS[event_type](data, alert_queue)
@@ -54,5 +62,6 @@ def on_event(data):
 
 if __name__ == '__main__':
     print("[App] Starting Streamlabs Hue Alert System...")
-    sio.connect(SOCKET_URL, transports=['websocket'])
+    # retry=True: keep retrying if Streamlabs/the network is down at startup
+    sio.connect(SOCKET_URL, transports=['websocket'], retry=True)
     sio.wait()
