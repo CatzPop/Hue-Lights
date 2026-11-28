@@ -1,0 +1,15 @@
+# Secrets
+config.py
+.python_hue
+.env
+
+# Runtime data
+followers.json
+
+# Python / pip
+__pycache__/
+*.pyc
+.cache/
+.local/
+venv/
+.venv/

@@ -1,0 +1,29 @@
+from phue import Bridge
+import os
+import time
+
+BRIDGE_IP = '192.168.1.100'
+current_folder = os.path.dirname(os.path.abspath(__file__))
+HUE_KEY_PATH = os.path.join(current_folder, '.python_hue')
+
+print("==============================================")
+print("  Philips Hue Bridge Registration")
+print("==============================================")
+print(f"Bridge IP: {BRIDGE_IP}")
+print(f"Credentials will be saved to: {HUE_KEY_PATH}")
+print("")
+print(">> Press the button on your Hue bridge NOW,")
+print(">> then press Enter to continue...")
+input()
+
+print("Attempting to connect to bridge...")
+try:
+    b = Bridge(BRIDGE_IP, config_file_path=HUE_KEY_PATH)
+    b.connect()
+    print("")
+    print("SUCCESS! Bridge registered and credentials saved.")
+    print("You can now start the main app normally.")
+except Exception as e:
+    print(f"FAILED: {e}")
+    print("")
+    print("Make sure you pressed the button within the last 30 seconds and try again.")

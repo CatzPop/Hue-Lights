@@ -1,0 +1,46 @@
+import queue
+import threading
+import socketio
+from config import STREAMLABS_TOKEN
+from handlers import handle_follow, handle_sub, handle_bits, handle_raid, handle_donation
+from lights import alert_worker
+
+# --- CONFIG ---
+SOCKET_URL = f"https://sockets.streamlabs.com?token={STREAMLABS_TOKEN}"
+
+# --- QUEUE & WORKER ---
+alert_queue = queue.Queue()
+worker_thread = threading.Thread(target=alert_worker, args=(alert_queue,), daemon=True)
+worker_thread.start()
+
+# --- SOCKET ---
+sio = socketio.Client(reconnection=True, reconnection_attempts=0, reconnection_delay=5)
+
+EVENT_HANDLERS = {
+    'follow':       handle_follow,
+    'subscription': handle_sub,
+    'bits':         handle_bits,
+    'raid':         handle_raid,
+    'donation':     handle_donation,
+}
+
+@sio.on('connect')
+def on_connect():
+    print("[Socket] Connected to Streamlabs.")
+
+@sio.on('disconnect')
+def on_disconnect():
+    print("[Socket] Disconnected. Will attempt to reconnect...")
+
+@sio.on('event')
+def on_event(data):
+    event_type = data.get('type')
+    if event_type in EVENT_HANDLERS:
+        EVENT_HANDLERS[event_type](data, alert_queue)
+    else:
+        print(f"[Socket] Unhandled event type: '{event_type}'")
+
+if __name__ == '__main__':
+    print("[App] Starting Streamlabs Hue Alert System...")
+    sio.connect(SOCKET_URL, transports=['websocket'])
+    sio.wait()

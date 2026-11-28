@@ -1,0 +1,4 @@
+phue
+python-socketio[client]
+websocket-client
+requests
