@@ -30,8 +30,8 @@ In `lights.py`:
 - `PULSE_COUNT`, `PULSE_DELAY`, `COOLDOWN_DURATION`: how long and how often the lights flash
 - `DEFAULT_WHITE`: the state the lights go back to after an alert
 
-## Hosting on Pelican / Pterodactyl
-This repo includes its own egg: [`egg-hue-lights.json`](egg-hue-lights.json).
+## Hosting on Pelican
+This repo includes its own Pelican egg (`PLCN_v3` format): [`egg-hue-lights.json`](egg-hue-lights.json).
 
 1. Admin → Eggs → **Import** and choose `egg-hue-lights.json`.
 2. Create a server with the **Hue Lights** egg and fill in its variables:
