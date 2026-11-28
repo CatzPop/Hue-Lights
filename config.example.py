@@ -3,3 +3,11 @@
 # streamlabs.com/dashboard -> Settings -> API Settings -> Socket API Token
 
 STREAMLABS_TOKEN = "PASTE_YOUR_TOKEN_HERE"
+
+# Local IP address of your Philips Hue bridge.
+# Find it in the Hue app (Settings -> My Hue System -> Bridge) or at https://discovery.meethue.com
+BRIDGE_IP = "192.168.1.100"
+
+# ID of the Hue room/zone (group) that should flash on alerts.
+# List your groups at http://<BRIDGE_IP>/api/<username>/groups (username is in .python_hue)
+GROUP_ID = 1
