@@ -1,0 +1,92 @@
+{
+    "_comment": "Pelican / Pterodactyl egg for Hue Lights (Streamlabs alerts -> Philips Hue)",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-11-27T00:00:00+00:00",
+    "name": "Hue Lights",
+    "author": "catzpop@users.noreply.github.com",
+    "description": "Flashes a Philips Hue room/zone on Streamlabs alerts (follows, subs, bits, raids, donations).",
+    "features": null,
+    "docker_images": {
+        "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12"
+    },
+    "file_denylist": [],
+    "startup": "if [[ -d .git ]] && [[ \"{{AUTO_UPDATE}}\" == \"1\" ]]; then git pull; fi; pip install -U --prefix .local -r requirements.txt; /usr/local/bin/python -u /home/container/app.py",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"Connected to Streamlabs\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Hue Lights install script: clones/updates the repo into /mnt/server.\n# Works on an empty folder AND on a folder that already has files:\n# your untracked files (config.py, .python_hue, followers.json) are kept.\nset -e\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/CatzPop/Hue-Lights.git}\"\nBRANCH=\"${BRANCH:-main}\"\n\ngit config --global --add safe.directory /mnt/server\nif [ ! -d .git ]; then\n    git init -q\n    git remote add origin \"$REPO\"\nfi\ngit remote set-url origin \"$REPO\"\ngit fetch -q origin \"$BRANCH\"\ngit checkout -q -f -B \"$BRANCH\" \"origin/$BRANCH\"\ngit branch -q --set-upstream-to=\"origin/$BRANCH\" \"$BRANCH\"\n\necho \"Hue Lights installed from $REPO ($BRANCH).\"\n",
+            "container": "python:3.12-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Streamlabs Token",
+            "description": "Streamlabs Dashboard -> Settings -> API Settings -> API Tokens -> Socket API Token.",
+            "env_variable": "STREAMLABS_TOKEN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Hue Bridge IP",
+            "description": "Local IP address of your Philips Hue bridge.",
+            "env_variable": "BRIDGE_IP",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Hue Group ID",
+            "description": "ID of the Hue room/zone to flash on alerts.",
+            "env_variable": "GROUP_ID",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "Pull the latest code from GitHub on every start (1 = on, 0 = off).",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Repo Address",
+            "description": "Repo to install from. Change this if you use your own fork.",
+            "env_variable": "GIT_ADDRESS",
+            "default_value": "https://github.com/CatzPop/Hue-Lights.git",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Branch",
+            "description": "Git branch to install.",
+            "env_variable": "BRANCH",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        }
+    ]
+}
