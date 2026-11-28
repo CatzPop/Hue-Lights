@@ -1,6 +1,6 @@
 import os
 import time
-from phue import Bridge
+from phue import Bridge, PhueRegistrationException
 import settings
 
 # --- CONFIG ---
@@ -30,6 +30,43 @@ def get_bridge():
     b = Bridge(BRIDGE_IP, config_file_path=HUE_KEY_PATH)
     b.connect()
     return b
+
+# How often to retry while waiting for the bridge button to be pressed (seconds)
+PAIRING_RETRY_DELAY = 5
+
+def pair_bridge():
+    """Connect to the bridge, pairing on first run if there's no saved key yet.
+    Blocks until the bridge button is pressed (or the bridge is reachable)."""
+    if not os.path.exists(HUE_KEY_PATH):
+        print("==============================================")
+        print("[Lights] No Hue bridge key found (first run).")
+        print(f"[Lights] >> Press the button on your Hue bridge ({BRIDGE_IP}) now. <<")
+        print("==============================================")
+    while True:
+        try:
+            b = get_bridge()
+            print(f"[Lights] Connected to Hue bridge at {BRIDGE_IP}.")
+            return b
+        except PhueRegistrationException:
+            print(f"[Lights] Waiting for the bridge button to be pressed... (retrying in {PAIRING_RETRY_DELAY}s)")
+        except Exception as e:
+            print(f"[Lights] Could not reach the Hue bridge at {BRIDGE_IP}: {e} (retrying in {PAIRING_RETRY_DELAY}s)")
+        time.sleep(PAIRING_RETRY_DELAY)
+
+def print_groups(b):
+    """List the bridge's rooms/zones with their IDs and check GROUP_ID is one of them."""
+    try:
+        groups = b.get_group()
+    except Exception as e:
+        print(f"[Lights] Could not list rooms/zones: {e}")
+        return
+    print("[Lights] Rooms/zones on your bridge (use the ID as GROUP_ID):")
+    for gid, g in sorted(groups.items(), key=lambda kv: int(kv[0])):
+        marker = "  <-- selected" if int(gid) == GROUP_ID else ""
+        print(f"[Lights]   ID {gid}: {g.get('name', '?')} ({g.get('type', '?')}){marker}")
+    if str(GROUP_ID) not in groups and GROUP_ID != 0:
+        print(f"[Lights] WARNING: GROUP_ID {GROUP_ID} was not found on the bridge. "
+              f"Set GROUP_ID to one of the IDs above.")
 
 def trigger_effect(event_type):
     if event_type not in EFFECTS:

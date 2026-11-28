@@ -3,11 +3,15 @@ import threading
 import socketio
 import settings
 from handlers import handle_follow, handle_sub, handle_bits, handle_raid, handle_donation
-from lights import alert_worker
+from lights import alert_worker, pair_bridge, print_groups
 
 # --- CONFIG ---
 STREAMLABS_TOKEN = settings.require("STREAMLABS_TOKEN")
 SOCKET_URL = f"https://sockets.streamlabs.com?token={STREAMLABS_TOKEN}"
+
+# --- HUE BRIDGE ---
+# Pairs on first run (press the bridge button) and lists rooms/zones with their IDs.
+print_groups(pair_bridge())
 
 # --- QUEUE & WORKER ---
 alert_queue = queue.Queue()

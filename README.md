@@ -17,12 +17,13 @@ Flashes a Philips Hue room/zone when you get stream alerts through Streamlabs: f
 2. Copy `config.example.py` to `config.py` and fill in the values below (or set them as environment variables with the same names):
    - `STREAMLABS_TOKEN`: Streamlabs Dashboard → Settings → API Settings → API Tokens → Socket API Token
    - `BRIDGE_IP`: your Hue bridge's local IP
-   - `GROUP_ID`: the Hue room/zone to flash
-3. Register with your bridge (one time only): run `python setup_hue.py`, press the button on the bridge, then press Enter. This saves a `.python_hue` key file.
-4. Start it:
+   - `GROUP_ID`: the Hue room/zone to flash (leave it at `1` if you don't know it yet; the app lists the IDs on startup)
+3. Start it:
    ```bash
    python app.py
    ```
+   On the first run it asks you to **press the button on your Hue bridge** and waits until you do, then saves the key to `.python_hue`. (You can also pair ahead of time with `python setup_hue.py`.)
+4. The console lists your rooms/zones with their IDs. If `GROUP_ID` isn't one of them you'll see a warning; set it to the right ID and restart.
 
 ## Customizing
 In `lights.py`:
@@ -38,8 +39,9 @@ This repo includes its own Pelican egg (`PLCN_v3` format): [`egg-hue-lights.json
    - **Streamlabs Token**, **Hue Bridge IP**, **Hue Group ID**
    - **Git Repo Address** / **Branch**: leave as-is unless you use your own fork
    - **Auto Update**: `1` pulls the latest code on every restart
-3. Register with the bridge: upload an existing `.python_hue`, or run `python setup_hue.py` once.
-4. Start the server. It's ready when the console shows `Connected to Streamlabs`.
+3. Start the server. On first start the console asks you to **press the button on your Hue bridge** and waits until you do (or upload an existing `.python_hue` to skip this).
+4. The console lists your rooms/zones with their IDs. Set **Hue Group ID** to the one you want and restart.
+5. It's ready when the console shows `Connected to Streamlabs`.
 
 The install script keeps files that aren't part of the repo (`config.py`, `.python_hue`, `followers.json`), so reinstalling won't wipe them. The server has to be able to reach your Hue bridge on your local network.
 
