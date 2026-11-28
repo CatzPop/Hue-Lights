@@ -2,6 +2,15 @@
 
 Flashes a Philips Hue room/zone when you get stream alerts through Streamlabs: follows, subs, bits, raids and donations. Each alert type has its own color. Alerts are queued so they never overlap, and repeat follows from the same user are ignored.
 
+## Quick start (Pelican panel)
+1. **[Download the egg](https://raw.githubusercontent.com/CatzPop/Hue-Lights/main/egg-hue-lights.json)** (right-click → Save link as…).
+2. In your panel: **Admin → Eggs → Import**, and pick the file you downloaded.
+3. Create a server with the **Hue Lights** egg and fill in your **Streamlabs Token** and **Hue Bridge IP**.
+4. Start it and **press the button on your Hue bridge** when the console asks.
+5. Set **Hue Group ID** to your room's ID from the list the console shows, then restart.
+
+No files to upload and no coding. Details are in [Hosting on Pelican](#hosting-on-pelican) below.
+
 ## Requirements
 - Python 3.8+
 - A Philips Hue bridge on the same network as the machine running this
