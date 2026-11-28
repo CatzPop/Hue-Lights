@@ -1,29 +1,34 @@
 {
-    "_comment": "Pelican / Pterodactyl egg for Hue Lights (Streamlabs alerts -> Philips Hue)",
+    "_comment": "Pelican egg for Hue Lights (Streamlabs alerts -> Philips Hue)",
     "meta": {
-        "version": "PTDL_v2",
-        "update_url": null
+        "version": "PLCN_v3",
+        "update_url": "https://raw.githubusercontent.com/CatzPop/Hue-Lights/main/egg-hue-lights.json"
     },
-    "exported_at": "2026-11-27T00:00:00+00:00",
+    "exported_at": "2026-11-28T00:00:00+00:00",
     "name": "Hue Lights",
     "author": "catzpop@users.noreply.github.com",
-    "description": "Flashes a Philips Hue room/zone on Streamlabs alerts (follows, subs, bits, raids, donations).",
-    "features": null,
+    "uuid": "7608588f-0d19-4700-b4b2-acb6c9cec5fd",
+    "description": "Flashes a Philips Hue room/zone on Streamlabs alerts (follows, subs, bits, raids, donations).\n\nhttps://github.com/CatzPop/Hue-Lights",
+    "tags": [],
+    "features": [],
     "docker_images": {
-        "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12"
+        "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12",
+        "Python 3.13": "ghcr.io/parkervcp/yolks:python_3.13"
     },
     "file_denylist": [],
-    "startup": "if [[ -d .git ]] && [[ \"{{AUTO_UPDATE}}\" == \"1\" ]]; then git pull; fi; pip install -U --prefix .local -r requirements.txt; /usr/local/bin/python -u /home/container/app.py",
+    "startup_commands": {
+        "Default": "if [[ -d .git ]] && [[ \"{{AUTO_UPDATE}}\" == \"1\" ]]; then git pull; fi; pip install -U --prefix .local -r requirements.txt; /usr/local/bin/python -u /home/container/app.py"
+    },
     "config": {
         "files": "{}",
-        "startup": "{\"done\": \"Connected to Streamlabs\"}",
+        "startup": "{\n    \"done\": [\n        \"Connected to Streamlabs\"\n    ]\n}",
         "logs": "{}",
         "stop": "^C"
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\n# Hue Lights install script: clones/updates the repo into /mnt/server.\n# Works on an empty folder AND on a folder that already has files:\n# your untracked files (config.py, .python_hue, followers.json) are kept.\nset -e\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/CatzPop/Hue-Lights.git}\"\nBRANCH=\"${BRANCH:-main}\"\n\ngit config --global --add safe.directory /mnt/server\nif [ ! -d .git ]; then\n    git init -q\n    git remote add origin \"$REPO\"\nfi\ngit remote set-url origin \"$REPO\"\ngit fetch -q origin \"$BRANCH\"\ngit checkout -q -f -B \"$BRANCH\" \"origin/$BRANCH\"\ngit branch -q --set-upstream-to=\"origin/$BRANCH\" \"$BRANCH\"\n\necho \"Hue Lights installed from $REPO ($BRANCH).\"\n",
-            "container": "python:3.12-slim",
+            "script": "#!/bin/bash\n# Hue Lights install script: clones/updates the repo into /mnt/server.\n# Works on an empty folder AND on a folder that already has files:\n# your untracked files (config.py, .python_hue, followers.json) are kept.\nset -e\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/CatzPop/Hue-Lights.git}\"\nBRANCH=\"${BRANCH:-main}\"\n\ngit config --global --add safe.directory /mnt/server\nif [ ! -d .git ]; then\n    git init -q\n    git remote add origin \"$REPO\"\nfi\ngit remote set-url origin \"$REPO\"\ngit fetch -q origin \"$BRANCH\"\ngit checkout -q -f -B \"$BRANCH\" \"origin/$BRANCH\"\ngit branch -q --set-upstream-to=\"origin/$BRANCH\" \"$BRANCH\"\n\nexport HOME=/mnt/server\necho \"Installing python requirements into .local\"\npip install -U --prefix .local -r requirements.txt\n\necho \"Hue Lights installed from $REPO ($BRANCH).\"\n",
+            "container": "python:3.12-slim-bookworm",
             "entrypoint": "bash"
         }
     },
@@ -35,8 +40,11 @@
             "default_value": "",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string",
-            "field_type": "text"
+            "rules": [
+                "required",
+                "string"
+            ],
+            "sort": 1
         },
         {
             "name": "Hue Bridge IP",
@@ -45,8 +53,11 @@
             "default_value": "",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string",
-            "field_type": "text"
+            "rules": [
+                "required",
+                "string"
+            ],
+            "sort": 2
         },
         {
             "name": "Hue Group ID",
@@ -55,8 +66,11 @@
             "default_value": "1",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|integer",
-            "field_type": "text"
+            "rules": [
+                "required",
+                "integer"
+            ],
+            "sort": 3
         },
         {
             "name": "Auto Update",
@@ -65,8 +79,11 @@
             "default_value": "1",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|boolean",
-            "field_type": "text"
+            "rules": [
+                "required",
+                "boolean"
+            ],
+            "sort": 4
         },
         {
             "name": "Git Repo Address",
@@ -75,8 +92,11 @@
             "default_value": "https://github.com/CatzPop/Hue-Lights.git",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string",
-            "field_type": "text"
+            "rules": [
+                "required",
+                "string"
+            ],
+            "sort": 5
         },
         {
             "name": "Branch",
@@ -85,8 +105,11 @@
             "default_value": "main",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string",
-            "field_type": "text"
+            "rules": [
+                "required",
+                "string"
+            ],
+            "sort": 6
         }
     ]
 }
