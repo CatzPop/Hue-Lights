@@ -1,7 +1,9 @@
 from phue import Bridge
 import os
 import time
-from config import BRIDGE_IP
+import settings
+
+BRIDGE_IP = settings.require("BRIDGE_IP")
 
 current_folder = os.path.dirname(os.path.abspath(__file__))
 HUE_KEY_PATH = os.path.join(current_folder, '.python_hue')

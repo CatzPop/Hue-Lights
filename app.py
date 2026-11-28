@@ -1,11 +1,12 @@
 import queue
 import threading
 import socketio
-from config import STREAMLABS_TOKEN
+import settings
 from handlers import handle_follow, handle_sub, handle_bits, handle_raid, handle_donation
 from lights import alert_worker
 
 # --- CONFIG ---
+STREAMLABS_TOKEN = settings.require("STREAMLABS_TOKEN")
 SOCKET_URL = f"https://sockets.streamlabs.com?token={STREAMLABS_TOKEN}"
 
 # --- QUEUE & WORKER ---

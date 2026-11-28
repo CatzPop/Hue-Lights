@@ -1,11 +1,13 @@
 import os
 import time
 from phue import Bridge
-from config import BRIDGE_IP, GROUP_ID
+import settings
 
 # --- CONFIG ---
 current_folder = os.path.dirname(os.path.abspath(__file__))
 HUE_KEY_PATH = os.path.join(current_folder, '.python_hue')
+BRIDGE_IP = settings.require("BRIDGE_IP")
+GROUP_ID = settings.require("GROUP_ID", int)
 
 # Seconds between each pulse - keep at 1.5+ so the bridge isn't overwhelmed
 PULSE_DELAY = 1.5

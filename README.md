@@ -14,7 +14,7 @@ Flashes a Philips Hue room/zone when you get stream alerts through Streamlabs: f
    cd Hue-Lights
    pip install -r requirements.txt
    ```
-2. Copy `config.example.py` to `config.py` and fill in:
+2. Copy `config.example.py` to `config.py` and fill in the values below (or set them as environment variables with the same names):
    - `STREAMLABS_TOKEN`: Streamlabs Dashboard → Settings → API Settings → API Tokens → Socket API Token
    - `BRIDGE_IP`: your Hue bridge's local IP
    - `GROUP_ID`: the Hue room/zone to flash
@@ -36,7 +36,15 @@ Use the generic Python egg:
 - App py file: `app.py`, Requirements file: `requirements.txt`
 - Auto Update: `1` (pulls the latest code on every restart)
 
-After installing, upload your `config.py` and `.python_hue` to the server root. The server has to be able to reach your Hue bridge on your local network.
+Instead of uploading a `config.py`, you can add these as egg variables (Admin → Eggs → your Python egg → Variables). Pelican passes them to the app as environment variables:
+
+| Name | Environment variable | Rules |
+|---|---|---|
+| Streamlabs Token | `STREAMLABS_TOKEN` | `required\|string` (turn off "Users can view") |
+| Hue Bridge IP | `BRIDGE_IP` | `required\|string` |
+| Hue Group ID | `GROUP_ID` | `required\|integer` |
+
+Environment variables take priority over `config.py`. Then run `python setup_hue.py` once (or upload an existing `.python_hue`) to register with the bridge. The server has to be able to reach your Hue bridge on your local network.
 
 ## Files you should never commit
 `config.py`, `.python_hue` and `followers.json` are gitignored. They contain your token, your bridge key and your follower list.
