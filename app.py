@@ -29,9 +29,16 @@ EVENT_HANDLERS = {
     'donation':     handle_donation,
 }
 
+startup_flashed = False
+
 @sio.on('connect')
 def on_connect():
+    global startup_flashed
     print("[Socket] Connected to Streamlabs.")
+    # Flash once per (re)start so you can see it's working; not on every reconnect
+    if not startup_flashed:
+        startup_flashed = True
+        alert_queue.put('startup')
 
 @sio.on('disconnect')
 def on_disconnect():

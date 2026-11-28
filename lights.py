@@ -24,6 +24,8 @@ EFFECTS = {
     'bits':         {'hue': 45000, 'sat': 255, 'bri': 254, 'transitiontime': 4},
     'raid':         {'hue': 0,     'sat': 255, 'bri': 254, 'transitiontime': 4},
     'donation':     {'hue': 25500, 'sat': 255, 'bri': 254, 'transitiontime': 4},
+    # Flashed once on startup, after connecting to Streamlabs, to show the app is running
+    'startup':      {'hue': 8000,  'sat': 255, 'bri': 254, 'transitiontime': 4},
 }
 
 def get_bridge():
