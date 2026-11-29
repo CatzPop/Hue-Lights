@@ -208,6 +208,93 @@ class AlertWorkerTest(unittest.TestCase):
         self.assertEqual(colours, [lights.EFFECTS['follow'], lights.EFFECTS['raid']])
         self.assertIn("[Lights] Alert worker started.", out.getvalue())
 
+    def test_flood_waiting_in_queue_flashes_once_per_type(self):
+        b, q = FakeBridge(), lights.AlertQueue()
+        with redirect_stdout(io.StringIO()):
+            for event_type in ['subscription'] * 20 + ['bits'] * 5:
+                q.put(event_type)
+            threading.Thread(target=lights.alert_worker, args=(q, b, GROUP, RecordingSleep()),
+                             daemon=True).start()
+            deadline = time.monotonic() + 5
+            while q.unfinished_tasks and time.monotonic() < deadline:
+                time.sleep(0.01)
+        self.assertEqual(q.unfinished_tasks, 0)
+        colours = [state for _, state in b.sent if state.get('sat') == 255]
+        self.assertEqual(colours, [lights.EFFECTS['subscription'], lights.EFFECTS['bits']])
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+class AlertQueueTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.q = lights.AlertQueue(max_waiting=3, merge_window=10, clock=self.clock)
+
+    def put(self, *alerts):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            results = [self.q.put(a) for a in alerts]
+        return results, out.getvalue()
+
+    def take_all(self):
+        items = []
+        while not self.q.empty():
+            items.append(self.q.get_nowait())
+            self.q.task_done()
+        return items
+
+    def test_waiting_repeats_merge_and_keep_order(self):
+        results, out = self.put('follow', 'raid', 'follow', 'follow')
+        self.assertEqual(results, [True, True, False, False])
+        self.assertIn("Merged follow into the waiting alert (3 merged).", out)
+        self.assertEqual(self.take_all(), ['follow', 'raid'])
+
+    def test_first_put_prints_nothing(self):
+        self.assertEqual(self.put('startup'), ([True], ''))
+
+    def test_gift_bomb_burst_flashes_once(self):
+        # The idle worker takes the first gift at once; the rest of the burst arrives during its flash
+        self.put('subscription')
+        self.assertEqual(self.q.get(), 'subscription')
+        self.clock.now += 2
+        results, out = self.put(*['subscription'] * 30)
+        self.assertEqual(results, [False] * 30)
+        self.assertIn("into the flash already running", out)
+        self.assertTrue(self.q.empty())
+        self.q.task_done()
+        self.assertEqual(self.q.unfinished_tasks, 0)
+
+    def test_running_merge_only_within_window_and_same_type(self):
+        self.put('subscription')
+        self.q.get()
+        self.clock.now += 10
+        self.assertEqual(self.put('subscription', 'bits')[0], [True, True])
+        self.q.task_done()
+        self.assertEqual(self.take_all(), ['subscription', 'bits'])
+
+    def test_after_flash_ends_same_type_flashes_again(self):
+        self.put('raid')
+        self.q.get()
+        self.q.task_done()
+        self.assertEqual(self.put('raid')[0], [True])
+
+    def test_cap_drops_without_blocking(self):
+        results, out = self.put('follow', 'raid', 'bits', 'donation', 'follow')
+        self.assertEqual(results, [True, True, True, False, False])
+        self.assertIn("Queue full (3 waiting). Dropped alert: donation", out)
+        self.assertEqual(self.q.unfinished_tasks, 3)
+        self.assertEqual(self.take_all(), ['follow', 'raid', 'bits'])
+
+    def test_get_nowait_empty_raises(self):
+        with self.assertRaises(queue.Empty):
+            self.q.get_nowait()
+
 
 class PrintGroupsTest(unittest.TestCase):
     def test_marks_selected_group(self):

@@ -1,4 +1,3 @@
-import queue
 import threading
 import settings
 import handlers
@@ -70,7 +69,7 @@ def main():
     lights.print_groups(bridge, group_id)
 
     # --- QUEUE & WORKER ---
-    alert_queue = queue.Queue()
+    alert_queue = lights.AlertQueue()
     worker_thread = threading.Thread(target=lights.alert_worker, args=(alert_queue, bridge, group_id), daemon=True)
     worker_thread.start()
 

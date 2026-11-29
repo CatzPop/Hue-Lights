@@ -1,12 +1,12 @@
 import io
 import json
 import os
-import queue
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 
 import app
+import lights
 from tests.fakes import FakeSocket
 from tests.test_handlers import drain
 
@@ -15,7 +15,7 @@ class SocketHandlersTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.tmp.name, 'followers.json')
-        self.q = queue.Queue()
+        self.q = lights.AlertQueue()
         self.sio = FakeSocket()
         app.register_socket_handlers(self.sio, self.q, app.make_event_handlers(set(), self.path))
 

@@ -1,4 +1,6 @@
 import os
+import queue
+import threading
 import time
 
 # --- CONFIG ---
@@ -234,6 +236,76 @@ def trigger_effect(b, group_id, event_type, sleep=time.sleep):
             print(f"[Lights] ERROR restoring lights: {e}")
 
         sleep(COOLDOWN_DURATION)
+
+# Flood control. Same-type alerts waiting in the queue merge into one flash, and a same-type alert
+# that arrives just after its flash started merges into that flash (a gift bomb arrives as a burst:
+# the worker takes the first one at once, the rest would otherwise flash a second time).
+MERGE_WINDOW = 10   # seconds after a flash starts during which same-type alerts merge into it
+MAX_WAITING = 10    # backstop: alerts beyond this many waiting are dropped
+
+class AlertQueue:
+    """The alert queue between the socket thread and the worker (queue.Queue surface: put, get,
+    get_nowait, empty, task_done, unfinished_tasks). put never blocks: it merges or drops."""
+
+    def __init__(self, max_waiting=MAX_WAITING, merge_window=MERGE_WINDOW, clock=time.monotonic):
+        self.max_waiting = max_waiting
+        self.merge_window = merge_window
+        self._clock = clock
+        self._cond = threading.Condition()
+        self._waiting = []      # [alert, merged count], oldest first
+        self._running = None    # (alert, start time) between get and task_done
+        self._taken = 0         # items handed out by get and not yet task_done
+
+    def put(self, alert):
+        """Queue an alert. Returns False if it merged into another alert or was dropped."""
+        with self._cond:
+            if self._running and self._running[0] == alert \
+                    and self._clock() - self._running[1] < self.merge_window:
+                print(f"[Lights] Merged {alert} into the flash already running.")
+                return False
+            for item in self._waiting:
+                if item[0] == alert:
+                    item[1] += 1
+                    print(f"[Lights] Merged {alert} into the waiting alert ({item[1]} merged).")
+                    return False
+            if len(self._waiting) >= self.max_waiting:
+                print(f"[Lights] Queue full ({self.max_waiting} waiting). Dropped alert: {alert}")
+                return False
+            self._waiting.append([alert, 1])
+            self._cond.notify()
+            return True
+
+    def _take(self):
+        alert, _ = self._waiting.pop(0)
+        self._running = (alert, self._clock())
+        self._taken += 1
+        return alert
+
+    def get(self):
+        with self._cond:
+            while not self._waiting:
+                self._cond.wait()
+            return self._take()
+
+    def get_nowait(self):
+        with self._cond:
+            if not self._waiting:
+                raise queue.Empty
+            return self._take()
+
+    def empty(self):
+        with self._cond:
+            return not self._waiting
+
+    def task_done(self):
+        with self._cond:
+            self._taken -= 1
+            self._running = None
+
+    @property
+    def unfinished_tasks(self):
+        with self._cond:
+            return len(self._waiting) + self._taken
 
 def alert_worker(alert_queue, b, group_id, sleep=time.sleep):
     print("[Lights] Alert worker started.")

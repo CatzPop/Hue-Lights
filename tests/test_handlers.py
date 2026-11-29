@@ -9,13 +9,16 @@ from contextlib import redirect_stdout
 import handlers
 
 ODD_PAYLOADS = [None, 'x', [], {}, {'message': None}, {'message': []}, {'message': 'x'},
-                {'message': [None]}, {'message': [[]]}, {'message': {'0': {}}}, {'message': [{}]}]
+                {'message': [None]}, {'message': [[]]}, {'message': {'0': {}}}, {'message': [{}]},
+                {'message': [{'name': ['x']}]}, {'message': [{'name': {'a': 1}}]}, {'message': [{'name': True}]},
+                {'message': [{'name': None, 'id': 5}]}]
 
 
 def drain(q):
     items = []
     while not q.empty():
         items.append(q.get_nowait())
+        q.task_done()
     return items
 
 
@@ -93,6 +96,49 @@ class HandleFollowTest(unittest.TestCase):
         self.assertEqual(drain(self.q), [])
         self.assertFalse(os.path.exists(self.path))
 
+    def saved(self):
+        with open(self.path) as f:
+            return json.load(f)
+
+    def test_every_item_read_one_alert(self):
+        self.seen.add('old')
+        out = self.follow({'message': [{'name': 'old'}, {'name': 'kat'}, None, {'name': 'bo'}]})
+        self.assertEqual(drain(self.q), ['follow'])
+        self.assertIn("skipped (already seen)", out)
+        self.assertIn("New follower: kat", out)
+        self.assertIn("New follower: bo", out)
+        self.assertEqual(self.saved(), ['bo', 'kat', 'old'])
+
+    def test_dedupe_by_user_id_survives_rename(self):
+        out = self.follow({'message': [{'name': 'kat', 'id': 123, '_id': 'ev1'}]})
+        self.assertIn("New follower: kat (user 123)", out)
+        self.assertEqual(self.saved(), ['id:123', 'kat'])
+        drain(self.q)
+        out = self.follow({'message': [{'name': 'kat2', 'id': '123', '_id': 'ev2'}]})
+        self.assertEqual(drain(self.q), [])
+        self.assertIn("skipped (already seen)", out)
+        self.assertEqual(self.saved(), ['id:123', 'kat', 'kat2'])
+
+    def test_old_name_list_still_dedupes_and_gains_id(self):
+        with open(self.path, 'w') as f:
+            json.dump(['kat'], f)
+        with redirect_stdout(io.StringIO()):
+            self.seen = handlers.init_followers(self.path)
+        out = self.follow({'message': [{'name': 'kat', 'id': 9}]})
+        self.assertEqual(drain(self.q), [])
+        self.assertIn("skipped (already seen)", out)
+        self.assertEqual(self.saved(), ['id:9', 'kat'])  # still a flat list of strings
+
+    def test_no_id_falls_back_to_name_and_prints_fields(self):
+        out = self.follow({'message': [{'name': 'kat', '_id': 'ev1', 'priority': 10}]})
+        self.assertIn("no user ID in payload; fields: _id, name, priority", out)
+        self.assertEqual(self.saved(), ['kat'])
+        self.assertEqual(drain(self.q), ['follow'])
+
+    def test_single_dict_message(self):
+        self.follow({'message': {'name': 'kat'}})
+        self.assertEqual(drain(self.q), ['follow'])
+
 
 class OtherHandlersTest(unittest.TestCase):
     CASES = [
@@ -110,6 +156,14 @@ class OtherHandlersTest(unittest.TestCase):
                 handler({'message': [message]}, q)
             self.assertEqual(drain(q), [alert])
             self.assertIn(text, out.getvalue())
+
+    def test_every_item_printed_one_alert(self):
+        q, out = queue.Queue(), io.StringIO()
+        with redirect_stdout(out):
+            handlers.handle_bits({'message': [{'name': 'a', 'amount': 1}, 'junk', {'name': 'b', 'amount': [2]}]}, q)
+        self.assertEqual(drain(q), ['bits'])
+        self.assertIn("Bits received from a: 1", out.getvalue())
+        self.assertIn("Bits received from b: ?", out.getvalue())
 
     def test_odd_payloads_still_alert(self):
         for handler, alert, _, _ in self.CASES:
