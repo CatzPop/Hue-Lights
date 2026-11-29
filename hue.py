@@ -99,10 +99,15 @@ class Bridge:
         try:
             response = self.session.request(method, url, data=body, timeout=self.timeout)
             return response.json()
-        except ValueError as e:  # body isn't JSON
-            raise HueError(f'{method} {path}: bridge sent a non-JSON reply') from e
+        except ValueError:  # body isn't JSON
+            raise HueError(self._scrub(f'{method} {path}: bridge sent a non-JSON reply')) from None
         except requests.RequestException as e:
-            raise HueError(f'{method} {path}: {e}') from e
+            # from None: the chained exception's text holds the URL, which holds the key
+            raise HueError(self._scrub(f'{method} {path}: {e}')) from None
+
+    def _scrub(self, text):
+        """Hide the bridge key: error messages end up in the server console."""
+        return text.replace(self.username, '<key>') if self.username else text
 
     def _get(self, path):
         # A keep-alive connection can go stale while idle between alerts; reads are safe to retry once.

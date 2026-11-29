@@ -2,7 +2,9 @@ import io
 import json
 import os
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from contextlib import redirect_stdout
 
 import requests
@@ -205,6 +207,59 @@ class PacerTest(unittest.TestCase):
         writes = [c['at'] for c in session.calls if c['method'] == 'PUT']
         gaps = [round(b2 - a, 3) for a, b2 in zip(writes, writes[1:])]
         self.assertEqual(gaps, [1.0, 1.5, 1.5, 1.5, 1.0, 1.0])
+
+
+class KeyNotInErrorsTest(unittest.TestCase):
+    def test_errors_hide_the_key(self):
+        url = f'http://{IP}/api/key/groups/1/action'
+        for reply in (requests.ConnectionError(f"Max retries exceeded with url: {url}"), '<html>'):
+            with self.assertRaises(hue.HueError) as ctx:
+                make_bridge(FakeSession([reply])).set_group(GROUP, {'on': True})
+            self.assertNotIn('/key/', str(ctx.exception))
+            self.assertIn('<key>', str(ctx.exception))
+            self.assertIsNone(ctx.exception.__cause__)
+
+
+class LoopbackTest(unittest.TestCase):
+    """Real requests.Session against a local HTTP server (offline, 127.0.0.1 only)."""
+
+    def setUp(self):
+        self.release = threading.Event()
+        release = self.release
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.endswith('/hang'):
+                    release.wait(5)  # never answers within the client's timeout
+                    return
+                body = json.dumps({'1': {'name': 'Office', 'type': 'Room'}}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        host, port = self.server.server_address
+        self.bridge = hue.Bridge(f'{host}:{port}', 'unused', timeout=(1, 0.3))
+        self.bridge.username = 'key'
+
+    def tearDown(self):
+        self.release.set()
+        self.server.shutdown()
+        self.server.server_close()
+        self.bridge.session.close()
+
+    def test_round_trip(self):
+        self.assertEqual(self.bridge.get_group(), {'1': {'name': 'Office', 'type': 'Room'}})
+
+    def test_hung_bridge_times_out(self):
+        with self.assertRaises(hue.HueError):
+            self.bridge.get_group('hang')
 
 
 if __name__ == '__main__':
