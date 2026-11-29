@@ -74,6 +74,20 @@ class TriggerEffectTest(unittest.TestCase):
             run(lights.trigger_effect, b, GROUP, event_type, RecordingSleep())
             self.assertEqual(b.sent[0], (GROUP, lights.EFFECTS[event_type]))
 
+    def test_configured_effects_pulses_and_cooldown(self):
+        b, sleep = FakeBridge(), RecordingSleep()
+        effects = lights.make_effects({'follow': 1234})
+        run(lights.trigger_effect, b, GROUP, 'follow', sleep, effects, 2, 7.5)
+        self.assertEqual(b.sent[0], (GROUP, dict(lights.EFFECTS['follow'], hue=1234)))
+        self.assertEqual(b.sent.count((GROUP, {'alert': 'select'})), 2)
+        self.assertEqual(sleep.calls, [0.5, 1.5, 1.5, 0.3, lights.RESTORE_SETTLE, 7.5])
+
+    def test_make_effects_keeps_defaults_and_copies(self):
+        effects = lights.make_effects({'raid': 9000})
+        self.assertEqual(effects['raid']['hue'], 9000)
+        self.assertEqual(effects['bits'], lights.EFFECTS['bits'])
+        self.assertEqual(lights.EFFECTS['raid']['hue'], 0)
+
     def test_lights_off_skips(self):
         b, sleep = FakeBridge(any_on=False), RecordingSleep()
         _, out = run(lights.trigger_effect, b, GROUP, 'raid', sleep)

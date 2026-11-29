@@ -184,8 +184,14 @@ def restore(b, saved, sleep=time.sleep):
     _send_restores(b, saved, order)
     return pending, resent
 
-def trigger_effect(b, group_id, event_type, sleep=time.sleep):
-    if event_type not in EFFECTS:
+def make_effects(colours):
+    """EFFECTS with each alert type's hue replaced by colours[type] (types not in colours keep theirs)."""
+    return {name: dict(effect, hue=colours.get(name, effect['hue'])) for name, effect in EFFECTS.items()}
+
+def trigger_effect(b, group_id, event_type, sleep=time.sleep, effects=None,
+                   pulse_count=PULSE_COUNT, cooldown=COOLDOWN_DURATION):
+    effects = EFFECTS if effects is None else effects
+    if event_type not in effects:
         print(f"[Lights] Alert type '{event_type}' has no configured effect. Skipping.")
         return
 
@@ -204,13 +210,13 @@ def trigger_effect(b, group_id, event_type, sleep=time.sleep):
 
     try:
         # Set the alert color first
-        set_group(b, group_id, EFFECTS[event_type])
+        set_group(b, group_id, effects[event_type])
         sleep(0.5)
 
         # Use the bridge's native single-pulse alert (select) for each pulse.
         # 'select' is a single breath cycle handled entirely by the bridge hardware
         # so it's rock solid and doesn't depend on our timing.
-        for i in range(PULSE_COUNT):
+        for i in range(pulse_count):
             set_group(b, group_id, {'alert': 'select'})
             sleep(PULSE_DELAY)
 
@@ -235,7 +241,7 @@ def trigger_effect(b, group_id, event_type, sleep=time.sleep):
         except Exception as e:
             print(f"[Lights] ERROR restoring lights: {e}")
 
-        sleep(COOLDOWN_DURATION)
+        sleep(cooldown)
 
 # Flood control. Same-type alerts waiting in the queue merge into one flash, and a same-type alert
 # that arrives just after its flash started merges into that flash (a gift bomb arrives as a burst:
@@ -307,12 +313,13 @@ class AlertQueue:
         with self._cond:
             return len(self._waiting) + self._taken
 
-def alert_worker(alert_queue, b, group_id, sleep=time.sleep):
+def alert_worker(alert_queue, b, group_id, sleep=time.sleep, effects=None,
+                 pulse_count=PULSE_COUNT, cooldown=COOLDOWN_DURATION):
     print("[Lights] Alert worker started.")
     while True:
         event_type = alert_queue.get()
         try:
-            trigger_effect(b, group_id, event_type, sleep)
+            trigger_effect(b, group_id, event_type, sleep, effects, pulse_count, cooldown)
         except Exception as e:
             print(f"[Lights] Unhandled error in alert worker: {e}")
         finally:

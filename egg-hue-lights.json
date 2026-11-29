@@ -136,6 +136,118 @@
                 "string"
             ],
             "sort": 8
+        },
+        {
+            "name": "Follow Colour",
+            "description": "Colour for Follow alerts. Hue value 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).",
+            "env_variable": "COLOR_FOLLOW",
+            "default_value": "33000",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:0,65535"
+            ],
+            "sort": 9
+        },
+        {
+            "name": "Sub/Resub Colour",
+            "description": "Colour for Sub/Resub alerts. Hue value 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).",
+            "env_variable": "COLOR_SUBSCRIPTION",
+            "default_value": "50000",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:0,65535"
+            ],
+            "sort": 10
+        },
+        {
+            "name": "Bits Colour",
+            "description": "Colour for Bits alerts. Hue value 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).",
+            "env_variable": "COLOR_BITS",
+            "default_value": "45000",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:0,65535"
+            ],
+            "sort": 11
+        },
+        {
+            "name": "Raid Colour",
+            "description": "Colour for Raid alerts. Hue value 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).",
+            "env_variable": "COLOR_RAID",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:0,65535"
+            ],
+            "sort": 12
+        },
+        {
+            "name": "Donation Colour",
+            "description": "Colour for Donation alerts. Hue value 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).",
+            "env_variable": "COLOR_DONATION",
+            "default_value": "25500",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:0,65535"
+            ],
+            "sort": 13
+        },
+        {
+            "name": "Startup Colour",
+            "description": "Colour flashed once on startup. Hue value 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).",
+            "env_variable": "COLOR_STARTUP",
+            "default_value": "8000",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:0,65535"
+            ],
+            "sort": 14
+        },
+        {
+            "name": "Pulse Count",
+            "description": "How many times the lights pulse per alert (1-10).",
+            "env_variable": "PULSE_COUNT",
+            "default_value": "3",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "integer",
+                "between:1,10"
+            ],
+            "sort": 15
+        },
+        {
+            "name": "Cooldown Seconds",
+            "description": "Pause after each alert before the next one starts (0-60 seconds).",
+            "env_variable": "COOLDOWN_SECONDS",
+            "default_value": "3",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "numeric",
+                "between:0,60"
+            ],
+            "sort": 16
         }
     ]
 }

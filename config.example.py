@@ -14,3 +14,16 @@ BRIDGE_IP = "192.168.1.100"
 # ID of the Hue room/zone (group) that should flash on alerts.
 # List your groups at http://<BRIDGE_IP>/api/<username>/groups (username is in .python_hue)
 GROUP_ID = 1
+
+# --- Optional (leave out to keep the defaults shown) ---
+# Alert colours as Hue hue values, 0-65535 (0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple).
+# COLOR_FOLLOW = 33000
+# COLOR_SUBSCRIPTION = 50000   # subs and resubs
+# COLOR_BITS = 45000
+# COLOR_RAID = 0
+# COLOR_DONATION = 25500
+# COLOR_STARTUP = 8000         # flashed once on startup
+# How many times the lights pulse per alert (1-10)
+# PULSE_COUNT = 3
+# Pause after each alert before the next one starts, in seconds (0-60)
+# COOLDOWN_SECONDS = 3

@@ -55,12 +55,16 @@ def register_socket_handlers(sio, alert_queue, event_handlers):
 def main():
     import socketio
 
-    seen_followers = handlers.init_followers()
-
     # --- CONFIG ---
-    bridge_ip = settings.require("BRIDGE_IP")
-    group_id = settings.require("GROUP_ID", int)
-    streamlabs_token = settings.require("STREAMLABS_TOKEN")
+    # Checks every setting first and exits with one line per problem.
+    config = settings.load()
+    bridge_ip = config["BRIDGE_IP"]
+    group_id = config["GROUP_ID"]
+    streamlabs_token = config["STREAMLABS_TOKEN"]
+    effects = lights.make_effects({name: config[f"COLOR_{name.upper()}"] for name in lights.EFFECTS})
+    flash = {'effects': effects, 'pulse_count': config["PULSE_COUNT"], 'cooldown': config["COOLDOWN_SECONDS"]}
+
+    seen_followers = handlers.init_followers()
     socket_url = f"https://sockets.streamlabs.com?token={streamlabs_token}"
 
     # --- HUE BRIDGE ---
@@ -70,7 +74,8 @@ def main():
 
     # --- QUEUE & WORKER ---
     alert_queue = lights.AlertQueue()
-    worker_thread = threading.Thread(target=lights.alert_worker, args=(alert_queue, bridge, group_id), daemon=True)
+    worker_thread = threading.Thread(target=lights.alert_worker, args=(alert_queue, bridge, group_id),
+                                     kwargs=flash, daemon=True)
     worker_thread.start()
 
     # --- SOCKET ---

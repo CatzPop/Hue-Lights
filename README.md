@@ -27,6 +27,7 @@ No files to upload and no coding. Details are in [Hosting on Pelican](#hosting-o
    - `STREAMLABS_TOKEN`: Streamlabs Dashboard → Settings → API Settings → API Tokens → Socket API Token
    - `BRIDGE_IP`: your Hue bridge's local IP
    - `GROUP_ID`: the Hue room/zone to flash (leave it at `1` if you don't know it yet; the app lists the IDs on startup)
+   - Optional: colours, pulse count and cooldown (see [Customizing](#customizing))
 3. Start it:
    ```bash
    python app.py
@@ -35,10 +36,20 @@ No files to upload and no coding. Details are in [Hosting on Pelican](#hosting-o
 4. The console lists your rooms/zones with their IDs. If `GROUP_ID` isn't one of them you'll see a warning; set it to the right ID and restart.
 
 ## Customizing
-In `lights.py`:
-- `EFFECTS`: the color for each alert type (Hue `hue` is 0–65535, `sat`/`bri` are 0–254/255)
-- `PULSE_COUNT`, `PULSE_DELAY`, `COOLDOWN_DURATION`: how long and how often the lights flash
-- After an alert each light goes back to the brightness and colour it had before (`RESTORE_*` settings)
+Optional settings, set like the others (environment/egg variable or `config.py`). Leave one out or blank to keep its default. The app checks every setting on startup and stops with one line per bad value.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `COLOR_FOLLOW` | `33000` | Follow colour |
+| `COLOR_SUBSCRIPTION` | `50000` | Sub and resub colour |
+| `COLOR_BITS` | `45000` | Bits colour |
+| `COLOR_RAID` | `0` | Raid colour |
+| `COLOR_DONATION` | `25500` | Donation colour |
+| `COLOR_STARTUP` | `8000` | Colour flashed once on startup |
+| `PULSE_COUNT` | `3` | Pulses per alert (1–10) |
+| `COOLDOWN_SECONDS` | `3` | Pause after each alert (0–60 seconds) |
+
+Colours are Hue hue values from 0 to 65535: 0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple. After an alert each light goes back to the brightness and colour it had before. The pulse speed is fixed so the bridge doesn't drop commands.
 
 ## Hosting on Pelican
 This repo includes its own Pelican egg (`PLCN_v3` format): [`egg-hue-lights.json`](egg-hue-lights.json).
@@ -46,8 +57,11 @@ This repo includes its own Pelican egg (`PLCN_v3` format): [`egg-hue-lights.json
 1. Admin → Eggs → **Import** and choose `egg-hue-lights.json`.
 2. Create a server with the **Hue Lights** egg and fill in its variables:
    - **Streamlabs Token**, **Hue Bridge IP**, **Hue Group ID**
+   - Optional: the alert **Colours**, **Pulse Count** and **Cooldown Seconds** (see [Customizing](#customizing))
    - **Git Repo Address** / **Branch**: leave as-is unless you use your own fork
    - **Auto Update**: `1` pulls the latest code on every restart
+
+   If you already imported the egg, import it again to get new variables; the panel doesn't update it on its own.
 3. Start the server. On first start the console asks you to **press the button on your Hue bridge** and waits until you do (or upload an existing `.python_hue` to skip this).
 4. The console lists your rooms/zones with their IDs. Set **Hue Group ID** to the one you want and restart.
 5. It's ready when the console shows `Connected to Streamlabs`.
