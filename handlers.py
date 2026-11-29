@@ -97,7 +97,7 @@ def handle_follow(data, alert_queue, seen_followers, path=DATA_FILE):
             if not keys <= seen_followers:
                 seen_followers.update(keys)  # e.g. an old name-only entry gets its ID
                 changed = True
-            print(f"[Handlers] Follow from '{username}' skipped (already seen).")
+            print(f"[Handlers] Follow from '{username}' skipped (already seen){id_note}.")
             continue
         print(f"[Handlers] New follower: {username}{id_note}")
         seen_followers.update(keys)

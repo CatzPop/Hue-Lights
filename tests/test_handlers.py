@@ -116,7 +116,7 @@ class HandleFollowTest(unittest.TestCase):
         drain(self.q)
         out = self.follow({'message': [{'name': 'kat2', 'id': '123', '_id': 'ev2'}]})
         self.assertEqual(drain(self.q), [])
-        self.assertIn("skipped (already seen)", out)
+        self.assertIn("Follow from 'kat2' skipped (already seen) (user 123).", out)
         self.assertEqual(self.saved(), ['id:123', 'kat', 'kat2'])
 
     def test_old_name_list_still_dedupes_and_gains_id(self):
