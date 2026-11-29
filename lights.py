@@ -12,15 +12,15 @@ HUE_KEY_PATH = os.path.join(current_folder, '.python_hue')
 # Seconds between each pulse - keep at 1.5+ so the bridge isn't overwhelmed
 PULSE_DELAY = 1.5
 # Number of pulses per alert
-PULSE_COUNT = 3
+PULSE_COUNT = 1
 # Cooldown between alerts (seconds)
-COOLDOWN_DURATION = 3
+COOLDOWN_DURATION = 1
 
 # Restore after an alert: each light gets its saved state back, then is read back; lights that don't
 # match are resent up to RESTORE_TRIES times, and every light gets one final resend (the bridge may
 # report the state it sent rather than what the bulb did).
-RESTORE_TRANSITION = 10  # deciseconds
-RESTORE_SETTLE = 1.5     # seconds to wait before reading back (covers the transition)
+RESTORE_TRANSITION = 4   # deciseconds
+RESTORE_SETTLE = 0.8     # seconds to wait before reading back (covers the transition)
 RESTORE_TRIES = 3
 # Read-back slack: the bridge rounds xy and bulbs adjust values slightly
 TOLERANCE = {'xy': 0.01, 'bri': 2, 'ct': 2, 'hue': 150, 'sat': 2}

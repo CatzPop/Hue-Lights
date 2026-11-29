@@ -24,6 +24,6 @@ GROUP_ID = 1
 # COLOR_DONATION = 25500
 # COLOR_STARTUP = 8000         # flashed once on startup
 # How many times the lights pulse per alert (1-10)
-# PULSE_COUNT = 3
+# PULSE_COUNT = 1
 # Pause after each alert before the next one starts, in seconds (0-60)
-# COOLDOWN_SECONDS = 3
+# COOLDOWN_SECONDS = 1

@@ -46,8 +46,8 @@ Optional settings, set like the others (environment/egg variable or `config.py`)
 | `COLOR_RAID` | `0` | Raid colour |
 | `COLOR_DONATION` | `25500` | Donation colour |
 | `COLOR_STARTUP` | `8000` | Colour flashed once on startup |
-| `PULSE_COUNT` | `3` | Pulses per alert (1–10) |
-| `COOLDOWN_SECONDS` | `3` | Pause after each alert (0–60 seconds) |
+| `PULSE_COUNT` | `1` | Pulses per alert (1–10) |
+| `COOLDOWN_SECONDS` | `1` | Pause after each alert (0–60 seconds) |
 
 Colours are Hue hue values from 0 to 65535: 0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple. After an alert each light goes back to the brightness and colour it had before. The pulse speed is fixed so the bridge doesn't drop commands.
 

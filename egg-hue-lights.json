@@ -225,7 +225,7 @@
             "name": "Pulse Count",
             "description": "How many times the lights pulse per alert (1-10).",
             "env_variable": "PULSE_COUNT",
-            "default_value": "3",
+            "default_value": "1",
             "user_viewable": true,
             "user_editable": true,
             "rules": [
@@ -239,7 +239,7 @@
             "name": "Cooldown Seconds",
             "description": "Pause after each alert before the next one starts (0-60 seconds).",
             "env_variable": "COOLDOWN_SECONDS",
-            "default_value": "3",
+            "default_value": "1",
             "user_viewable": true,
             "user_editable": true,
             "rules": [

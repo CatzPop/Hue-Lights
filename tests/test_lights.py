@@ -61,10 +61,10 @@ class TriggerEffectTest(unittest.TestCase):
         select = {'alert': 'select'}
         self.assertEqual(b.sent, [  # group commands: flash unchanged, white resets gone
             (GROUP, lights.EFFECTS['follow']),
-            (GROUP, select), (GROUP, select), (GROUP, select),
+            (GROUP, select),
             (GROUP, {'alert': 'none'}),
         ])
-        self.assertEqual(sleep.calls, [0.5, 1.5, 1.5, 1.5, 0.3, lights.RESTORE_SETTLE, 3])
+        self.assertEqual(sleep.calls, [0.5, 1.5, 0.3, lights.RESTORE_SETTLE, 1])
         self.assertIn("[Lights] Triggering alert: follow", out)
         self.assertEqual(shown(b.lights), shown(default_lights()))
 
@@ -120,7 +120,7 @@ class TriggerEffectTest(unittest.TestCase):
         self.assertEqual(shown(b.lights), shown(default_lights()))
 
     def test_network_error_on_alert_stop_still_restores(self):
-        b = FakeBridge(fail_on={4})
+        b = FakeBridge(fail_on={2})
         _, out = run(lights.trigger_effect, b, GROUP, 'bits', RecordingSleep())
         self.assertIn("ERROR stopping the alert", out)
         self.assertEqual(shown(b.lights), shown(default_lights()))

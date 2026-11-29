@@ -14,8 +14,8 @@ OPTIONAL = {
     'COLOR_RAID':         (0,     int, 0, 65535),
     'COLOR_DONATION':     (25500, int, 0, 65535),
     'COLOR_STARTUP':      (8000,  int, 0, 65535),
-    'PULSE_COUNT':        (3,     int, 1, 10),
-    'COOLDOWN_SECONDS':   (3,     float, 0, 60),
+    'PULSE_COUNT':        (1,     int, 1, 10),
+    'COOLDOWN_SECONDS':   (1,     float, 0, 60),
 }
 
 TOKEN_PLACEHOLDER = "PASTE_YOUR_TOKEN_HERE"

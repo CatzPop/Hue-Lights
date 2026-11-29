@@ -205,7 +205,7 @@ class PacerTest(unittest.TestCase):
         clock = FakeClock()
         ok = [{'success': {}}]
         light = {'1': {'state': {'on': True, 'bri': 40, 'ct': 447, 'colormode': 'ct'}}}
-        session = FakeSession([{'state': {'any_on': True}, 'lights': ['1']}, light] + [ok] * 6 + [light],
+        session = FakeSession([{'state': {'any_on': True}, 'lights': ['1']}, light] + [ok] * 4 + [light],
                               clock=clock)
         b = make_bridge(session, clock)
         with redirect_stdout(io.StringIO()) as out:
@@ -213,7 +213,7 @@ class PacerTest(unittest.TestCase):
         writes = [c['at'] for c in session.calls if c['method'] == 'PUT']
         gaps = [round(b2 - a, 3) for a, b2 in zip(writes, writes[1:])]
         # flash, alert none, restore light 1, read back (matches), final resend
-        self.assertEqual(gaps, [1.0, 1.5, 1.5, 1.5, 1.0, lights.RESTORE_SETTLE])
+        self.assertEqual(gaps, [1.0, 1.5, 1.0, lights.RESTORE_SETTLE])
         self.assertIn("[Lights] Restored 1 lights after: follow\n", out.getvalue())
 
 
