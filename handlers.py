@@ -5,14 +5,14 @@ DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "followers.
 
 # -----------------------------------------------------------------------
 # Follower persistence
-# Loaded once into memory at startup. Written to disk whenever a new
-# follower is added so the list survives restarts.
+# Loaded once into memory at startup (init_followers, called from app.main).
+# Written to disk whenever a new follower is added so the list survives restarts.
 # -----------------------------------------------------------------------
 
-def load_followers():
-    if os.path.exists(DATA_FILE):
+def load_followers(path=DATA_FILE):
+    if os.path.exists(path):
         try:
-            with open(DATA_FILE, "r") as f:
+            with open(path, "r") as f:
                 data = json.load(f)
                 if isinstance(data, list):
                     return set(data)
@@ -21,27 +21,30 @@ def load_followers():
             print(f"[Handlers] Could not parse followers.json ({e}). Starting fresh.")
     return set()
 
-def save_followers(followers):
+def save_followers(followers, path=DATA_FILE):
     # Write to a temp file then swap it in, so a crash mid-write can't
     # corrupt the list (a corrupt file would reset it and re-alert everyone).
-    tmp = DATA_FILE + ".tmp"
+    tmp = path + ".tmp"
     try:
         with open(tmp, "w") as f:
             json.dump(sorted(followers), f, indent=2)
-        os.replace(tmp, DATA_FILE)
+        os.replace(tmp, path)
     except OSError as e:
         print(f"[Handlers] Could not save followers.json: {e}")
 
-# In-memory set, loaded once at startup
-seen_followers = load_followers()
-print(f"[Handlers] Loaded {len(seen_followers)} known followers.")
+def init_followers(path=DATA_FILE):
+    """Load the in-memory follower set once at startup."""
+    seen_followers = load_followers(path)
+    print(f"[Handlers] Loaded {len(seen_followers)} known followers.")
+    return seen_followers
 
 # -----------------------------------------------------------------------
 # Event handlers
 # Each handler receives the raw Streamlabs event dict and the alert queue.
+# handle_follow also gets the follower set (and its file) from app.main.
 # -----------------------------------------------------------------------
 
-def handle_follow(data, alert_queue):
+def handle_follow(data, alert_queue, seen_followers, path=DATA_FILE):
     try:
         username = data['message'][0].get('name')
     except (KeyError, IndexError, TypeError, AttributeError):
@@ -57,7 +60,7 @@ def handle_follow(data, alert_queue):
 
     print(f"[Handlers] New follower: {username}")
     seen_followers.add(username)
-    save_followers(seen_followers)
+    save_followers(seen_followers, path)
     alert_queue.put('follow')
 
 def handle_sub(data, alert_queue):
