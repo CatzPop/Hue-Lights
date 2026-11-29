@@ -48,7 +48,8 @@ class Pacer:
             ready = now
             if self.last_any is not None:
                 ready = max(ready, self.last_any + self.light_gap)
-            if is_group and self.last_group is not None:
+            # Every write waits out a group broadcast, not just the next group write
+            if self.last_group is not None:
                 ready = max(ready, self.last_group + self.group_gap)
             if ready > now:
                 self.sleep(ready - now)

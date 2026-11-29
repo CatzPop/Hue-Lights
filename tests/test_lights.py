@@ -127,6 +127,13 @@ class RestoreTest(unittest.TestCase):
             self.assertEqual(shown(b.lights), shown(default_lights()), f"seed {seed}\n{out}")
             self.assertIn("lights after: donation", out)
 
+    def test_half_of_all_writes_dropped(self):
+        # Every 2nd write lost, honest read-back: the resend loop catches them
+        b = FakeBridge(drop_share=0.5)
+        _, out = run(lights.trigger_effect, b, GROUP, 'bits', RecordingSleep())
+        self.assertEqual(shown(b.lights), shown(default_lights()), out)
+        self.assertIn("resent", out)
+
     def test_lying_read_back_is_fixed_by_final_resend(self):
         # Every 2nd write is lost but still reported as done: the read-back can't see it
         b = FakeBridge(drop_share=0.5, report_sent=True)

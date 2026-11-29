@@ -181,14 +181,14 @@ class PacerTest(unittest.TestCase):
         session = FakeSession(clock=clock)
         b = make_bridge(session, clock)
         b.set_group(GROUP, {'on': True})   # first write: no wait
-        b.set_light(1, {'on': True})       # light after any write: 0.1
-        b.set_light(2, {'on': True})       # 0.1
-        b.set_group(GROUP, {'on': True})   # group: 1.0 after the previous group write
+        b.set_light(1, {'on': True})       # any write after a group write: 1.0
+        b.set_light(2, {'on': True})       # light after a light write: 0.1
+        b.set_group(GROUP, {'on': True})   # 0.1 after the last write (1.0 since the group already passed)
         clock.now += 5
         b.set_group(GROUP, {'on': True})   # enough time already passed: no wait
         b.get_group()                      # reads are not paced
         times = [c['at'] for c in session.calls]
-        self.assertEqual([round(t - times[0], 3) for t in times], [0, 0.1, 0.2, 1.0, 6.0, 6.0])
+        self.assertEqual([round(t - times[0], 3) for t in times], [0, 1.0, 1.1, 1.2, 6.2, 6.2])
 
     def test_failed_write_still_counts(self):
         clock = FakeClock()
@@ -200,8 +200,8 @@ class PacerTest(unittest.TestCase):
         self.assertEqual(clock.sleeps, [1.0])
 
     def test_flash_timing_with_real_client(self):
-        # The pacer is a floor under trigger_effect's own sleeps: gaps under 1s between group
-        # commands become 1s; the single-light restores only need the 0.1s light gap.
+        # The pacer is a floor under trigger_effect's own sleeps: any write within 1s of a
+        # group command waits until 1s has passed.
         clock = FakeClock()
         ok = [{'success': {}}]
         light = {'1': {'state': {'on': True, 'bri': 40, 'ct': 447, 'colormode': 'ct'}}}
@@ -213,7 +213,7 @@ class PacerTest(unittest.TestCase):
         writes = [c['at'] for c in session.calls if c['method'] == 'PUT']
         gaps = [round(b2 - a, 3) for a, b2 in zip(writes, writes[1:])]
         # flash, alert none, restore light 1, read back (matches), final resend
-        self.assertEqual(gaps, [1.0, 1.5, 1.5, 1.5, 0.3, lights.RESTORE_SETTLE])
+        self.assertEqual(gaps, [1.0, 1.5, 1.5, 1.5, 1.0, lights.RESTORE_SETTLE])
         self.assertIn("[Lights] Restored 1 lights after: follow\n", out.getvalue())
 
 
