@@ -132,11 +132,13 @@ class RequestTest(unittest.TestCase):
         b.get_group(3)
         b.set_group(3, {'alert': 'select'})
         b.set_light(7, {'on': True})
+        b.get_lights()
         self.assertEqual([(c['method'], c['url'], c['data']) for c in session.calls], [
             ('GET', f'http://{IP}/api/key/groups', None),
             ('GET', f'http://{IP}/api/key/groups/3', None),
             ('PUT', f'http://{IP}/api/key/groups/3/action', {'alert': 'select'}),
             ('PUT', f'http://{IP}/api/key/lights/7/state', {'on': True}),
+            ('GET', f'http://{IP}/api/key/lights', None),
         ])
         self.assertTrue(all(c['timeout'] == hue.TIMEOUT for c in session.calls))
 
@@ -198,15 +200,21 @@ class PacerTest(unittest.TestCase):
         self.assertEqual(clock.sleeps, [1.0])
 
     def test_flash_timing_with_real_client(self):
-        # The pacer is a floor under trigger_effect's own sleeps: gaps under 1s become 1s.
+        # The pacer is a floor under trigger_effect's own sleeps: gaps under 1s between group
+        # commands become 1s; the single-light restores only need the 0.1s light gap.
         clock = FakeClock()
-        session = FakeSession([{'state': {'any_on': True}}], clock=clock)
+        ok = [{'success': {}}]
+        light = {'1': {'state': {'on': True, 'bri': 40, 'ct': 447, 'colormode': 'ct'}}}
+        session = FakeSession([{'state': {'any_on': True}, 'lights': ['1']}, light] + [ok] * 6 + [light],
+                              clock=clock)
         b = make_bridge(session, clock)
-        with redirect_stdout(io.StringIO()):
+        with redirect_stdout(io.StringIO()) as out:
             lights.trigger_effect(b, GROUP, 'follow', clock.sleep)
         writes = [c['at'] for c in session.calls if c['method'] == 'PUT']
         gaps = [round(b2 - a, 3) for a, b2 in zip(writes, writes[1:])]
-        self.assertEqual(gaps, [1.0, 1.5, 1.5, 1.5, 1.0, 1.0])
+        # flash, alert none, restore light 1, read back (matches), final resend
+        self.assertEqual(gaps, [1.0, 1.5, 1.5, 1.5, 0.3, lights.RESTORE_SETTLE])
+        self.assertIn("[Lights] Restored 1 lights after: follow\n", out.getvalue())
 
 
 class KeyNotInErrorsTest(unittest.TestCase):

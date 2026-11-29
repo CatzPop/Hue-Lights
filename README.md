@@ -38,7 +38,7 @@ No files to upload and no coding. Details are in [Hosting on Pelican](#hosting-o
 In `lights.py`:
 - `EFFECTS`: the color for each alert type (Hue `hue` is 0–65535, `sat`/`bri` are 0–254/255)
 - `PULSE_COUNT`, `PULSE_DELAY`, `COOLDOWN_DURATION`: how long and how often the lights flash
-- `DEFAULT_WHITE`: the state the lights go back to after an alert
+- After an alert each light goes back to the brightness and colour it had before (`RESTORE_*` settings)
 
 ## Hosting on Pelican
 This repo includes its own Pelican egg (`PLCN_v3` format): [`egg-hue-lights.json`](egg-hue-lights.json).

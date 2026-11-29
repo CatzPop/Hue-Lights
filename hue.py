@@ -142,6 +142,10 @@ class Bridge:
         path = f'/api/{self.username}/groups' + ('' if group_id is None else f'/{group_id}')
         return self._get(path)
 
+    def get_lights(self):
+        """Every light (dict by ID, each with a 'state'). On a bridge error the error list is returned."""
+        return self._get(f'/api/{self.username}/lights')
+
     def set_group(self, group_id, state):
         """Send a state to a group. Returns [reply], the same shape phue returned (errors included)."""
         return [self._write(True, 'PUT', f'/api/{self.username}/groups/{group_id}/action', state)]

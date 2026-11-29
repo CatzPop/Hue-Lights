@@ -10,7 +10,7 @@ import unittest
 from contextlib import redirect_stdout
 
 import lights
-from tests.fakes import FakeBridge, RecordingSleep
+from tests.fakes import FakeBridge, RecordingSleep, default_lights, shown
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GROUP = 1
@@ -55,20 +55,18 @@ class FakeBridgeTest(unittest.TestCase):
 
 
 class TriggerEffectTest(unittest.TestCase):
-    def test_command_and_timing_sequence_unchanged(self):
+    def test_flash_sequence_and_timing(self):
         b, sleep = FakeBridge(), RecordingSleep()
         _, out = run(lights.trigger_effect, b, GROUP, 'follow', sleep)
         select = {'alert': 'select'}
-        self.assertEqual(b.sent, [
+        self.assertEqual(b.sent, [  # group commands: flash unchanged, white resets gone
             (GROUP, lights.EFFECTS['follow']),
             (GROUP, select), (GROUP, select), (GROUP, select),
             (GROUP, {'alert': 'none'}),
-            (GROUP, lights.DEFAULT_WHITE),
-            (GROUP, lights.DEFAULT_WHITE),
         ])
-        self.assertEqual(sleep.calls, [0.5, 1.5, 1.5, 1.5, 0.3, 0.5, 3])
+        self.assertEqual(sleep.calls, [0.5, 1.5, 1.5, 1.5, 0.3, lights.RESTORE_SETTLE, 3])
         self.assertIn("[Lights] Triggering alert: follow", out)
-        self.assertIn("[Lights] Reset to white after: follow", out)
+        self.assertEqual(shown(b.lights), shown(default_lights()))
 
     def test_every_effect_flashes(self):
         for event_type in lights.EFFECTS:
@@ -100,20 +98,90 @@ class TriggerEffectTest(unittest.TestCase):
         _, out = run(lights.trigger_effect, b, GROUP, 'bits', RecordingSleep())
         self.assertIn("[Lights] Bridge error: parameter, hue, not available", out)
 
-    def test_network_error_mid_flash_still_resets(self):
+    def test_network_error_mid_flash_still_restores(self):
         b = FakeBridge(fail_on={1})
         _, out = run(lights.trigger_effect, b, GROUP, 'bits', RecordingSleep())
         self.assertIn("ERROR triggering effect", out)
-        self.assertEqual(b.sent[-3:], [(GROUP, {'alert': 'none'}),
-                                       (GROUP, lights.DEFAULT_WHITE), (GROUP, lights.DEFAULT_WHITE)])
+        self.assertEqual(b.sent[-1], (GROUP, {'alert': 'none'}))
+        self.assertEqual(shown(b.lights), shown(default_lights()))
 
-    def test_dropped_commands_do_not_crash(self):
-        # Baseline for later steps: today nothing notices the drops.
-        b = FakeBridge(drop_share=0.5, seed=1)
-        _, out = run(lights.trigger_effect, b, GROUP, 'donation', RecordingSleep())
-        self.assertEqual(len(b.sent), 7)
-        self.assertTrue(b.dropped)
-        self.assertIn("Reset to white after: donation", out)
+    def test_network_error_on_alert_stop_still_restores(self):
+        b = FakeBridge(fail_on={4})
+        _, out = run(lights.trigger_effect, b, GROUP, 'bits', RecordingSleep())
+        self.assertIn("ERROR stopping the alert", out)
+        self.assertEqual(shown(b.lights), shown(default_lights()))
+
+    def test_unreadable_lights_skip(self):
+        b = FakeBridge(lights_error=True)
+        _, out = run(lights.trigger_effect, b, GROUP, 'raid', RecordingSleep())
+        self.assertEqual((b.sent, b.light_sent), ([], []))
+        self.assertIn("Could not read light state", out)
+
+
+class RestoreTest(unittest.TestCase):
+    def test_scenes_come_back_with_drops(self):
+        # Random drops of a quarter of all writes (flash and restore alike), many seeds
+        for seed in range(30):
+            b = FakeBridge(drop_share=0.25, seed=seed)
+            _, out = run(lights.trigger_effect, b, GROUP, 'donation', RecordingSleep())
+            self.assertEqual(shown(b.lights), shown(default_lights()), f"seed {seed}\n{out}")
+            self.assertIn("lights after: donation", out)
+
+    def test_lying_read_back_is_fixed_by_final_resend(self):
+        # Every 2nd write is lost but still reported as done: the read-back can't see it
+        b = FakeBridge(drop_share=0.5, report_sent=True)
+        _, out = run(lights.trigger_effect, b, GROUP, 'raid', RecordingSleep())
+        self.assertEqual(shown(b.lights), shown(default_lights()))
+        self.assertIn("[Lights] Restored 3 lights after: raid\n", out)
+
+    def test_off_light_gets_no_writes(self):
+        b = FakeBridge()
+        run(lights.trigger_effect, b, GROUP, 'follow', RecordingSleep())
+        self.assertNotIn('4', [light_id for light_id, _ in b.light_sent])
+        self.assertFalse(b.lights['4']['state']['on'])
+
+    def test_only_group_members_are_restored(self):
+        b = FakeBridge(members=['1', '3'])
+        run(lights.trigger_effect, b, GROUP, 'follow', RecordingSleep())
+        self.assertEqual({light_id for light_id, _ in b.light_sent}, {'1', '3'})
+        self.assertEqual(shown(b.lights), shown(default_lights()))
+
+    def test_restore_payload_is_the_colour_mode_only(self):
+        b = FakeBridge()
+        run(lights.trigger_effect, b, GROUP, 'follow', RecordingSleep())
+        t = lights.RESTORE_TRANSITION
+        self.assertEqual(b.light_sent[:3], [
+            ('1', {'bri': 40, 'ct': 447, 'transitiontime': t}),
+            ('2', {'bri': 90, 'xy': [0.6, 0.3], 'transitiontime': t}),
+            ('3', {'bri': 150, 'hue': 46000, 'sat': 180, 'transitiontime': t}),
+        ])
+
+    def test_no_drops_sends_each_light_twice(self):
+        b = FakeBridge()
+        _, out = run(lights.trigger_effect, b, GROUP, 'follow', RecordingSleep())
+        self.assertEqual(len(b.light_sent), 6)  # restore + final resend
+        self.assertIn("[Lights] Restored 3 lights after: follow\n", out)
+
+    def test_stuck_light_has_bounded_writes(self):
+        b = FakeBridge(stuck={'2'})
+        _, out = run(lights.trigger_effect, b, GROUP, 'follow', RecordingSleep())
+        writes = [light_id for light_id, _ in b.light_sent if light_id == '2']
+        self.assertEqual(len(writes), lights.RESTORE_TRIES + 2)
+        self.assertIn(f"Restored 2/3 lights after: follow, {lights.RESTORE_TRIES} resent; "
+                      f"not confirmed: 2", out)
+
+    def test_read_back_tolerance(self):
+        wanted = {'bri': 90, 'xy': [0.6, 0.3], 'ct': 300}
+        self.assertTrue(lights._matches({'bri': 91, 'xy': [0.6041, 0.2998], 'ct': 301}, wanted))
+        self.assertFalse(lights._matches({'bri': 120, 'xy': [0.6, 0.3], 'ct': 300}, wanted))
+        self.assertFalse(lights._matches({'bri': 90, 'xy': [0.4, 0.3], 'ct': 300}, wanted))
+        self.assertFalse(lights._matches({'bri': 90, 'ct': 300}, wanted))
+
+    def test_odd_light_states_are_skipped(self):
+        self.assertIsNone(lights._restore_state({'on': True, 'reachable': False, 'bri': 5}))
+        self.assertIsNone(lights._restore_state({'on': True, 'reachable': True}))  # on/off plug
+        self.assertEqual(lights._restore_state({'on': True, 'bri': 5}), {'bri': 5})  # dimmable only
+        self.assertEqual(lights._restore_state({'on': True, 'bri': 5, 'colormode': 'xy'}), {'bri': 5})
 
 
 class AlertWorkerTest(unittest.TestCase):

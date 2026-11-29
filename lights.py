@@ -14,7 +14,14 @@ PULSE_COUNT = 3
 # Cooldown between alerts (seconds)
 COOLDOWN_DURATION = 3
 
-DEFAULT_WHITE = {'hue': 0, 'sat': 0, 'bri': 254, 'transitiontime': 10}
+# Restore after an alert: each light gets its saved state back, then is read back; lights that don't
+# match are resent up to RESTORE_TRIES times, and every light gets one final resend (the bridge may
+# report the state it sent rather than what the bulb did).
+RESTORE_TRANSITION = 10  # deciseconds
+RESTORE_SETTLE = 1.5     # seconds to wait before reading back (covers the transition)
+RESTORE_TRIES = 3
+# Read-back slack: the bridge rounds xy and bulbs adjust values slightly
+TOLERANCE = {'xy': 0.01, 'bri': 2, 'ct': 2, 'hue': 150, 'sat': 2}
 
 EFFECTS = {
     'follow':       {'hue': 33000, 'sat': 255, 'bri': 254, 'transitiontime': 4},
@@ -87,10 +94,93 @@ def print_groups(b, group_id):
 
 def set_group(b, group_id, state):
     """Send a state to group_id (paced by hue.Bridge) and print any errors the bridge returns."""
-    for response in b.set_group(group_id, state) or []:
+    _print_errors(b.set_group(group_id, state) or [])
+
+def set_light(b, light_id, state):
+    """Send a state to one light (paced by hue.Bridge) and print any errors the bridge returns."""
+    _print_errors([b.set_light(light_id, state)])
+
+def _print_errors(responses):
+    for response in responses:
         for item in response if isinstance(response, list) else [response]:
             if isinstance(item, dict) and 'error' in item:
-                print(f"[Lights] Bridge error: {item['error'].get('description', item['error'])}")
+                error = item['error']
+                text = error.get('description', error) if isinstance(error, dict) else error
+                print(f"[Lights] Bridge error: {text}")
+
+def _restore_state(light_state):
+    """What to send back to one light: bri plus the attributes of its colour mode only (sending xy
+    and ct together would let one override the other). None for lights that are off (the flash
+    leaves them alone), unreachable (writes fail) or have nothing to restore (on/off plugs)."""
+    if not light_state.get('on') or light_state.get('reachable') is False:
+        return None
+    restore = {}
+    if 'bri' in light_state:
+        restore['bri'] = light_state['bri']
+    mode = light_state.get('colormode')
+    if mode == 'xy' and 'xy' in light_state:
+        restore['xy'] = list(light_state['xy'])
+    elif mode == 'ct' and 'ct' in light_state:
+        restore['ct'] = light_state['ct']
+    elif mode == 'hs' and 'hue' in light_state and 'sat' in light_state:
+        restore['hue'], restore['sat'] = light_state['hue'], light_state['sat']
+    return restore or None
+
+def snapshot(b, group_id):
+    """Read the group (members, any_on) and the lights' states once, before the flash.
+    Returns (any_on, {light_id: state to restore}). Raises on any odd or error reply."""
+    group = b.get_group(group_id)
+    any_on = group['state']['any_on']
+    members = [str(i) for i in group['lights']]
+    all_lights = b.get_lights()
+    saved = {}
+    for light_id in members:
+        restore = _restore_state(all_lights[light_id]['state'])
+        if restore is not None:
+            saved[light_id] = restore
+    return any_on, saved
+
+def _matches(current, wanted):
+    """True if a read-back light state has every value we sent, within TOLERANCE."""
+    for key, value in wanted.items():
+        have = current.get(key)
+        if key == 'xy':
+            if (not isinstance(have, (list, tuple)) or len(have) != 2
+                    or any(abs(h - w) > TOLERANCE['xy'] for h, w in zip(have, value))):
+                return False
+        elif not isinstance(have, (int, float)) or abs(have - value) > TOLERANCE.get(key, 0):
+            return False
+    return True
+
+def _send_restores(b, saved, light_ids):
+    for light_id in light_ids:
+        try:
+            set_light(b, light_id, dict(saved[light_id], transitiontime=RESTORE_TRANSITION))
+        except Exception as e:
+            print(f"[Lights] ERROR restoring light {light_id}: {e}")
+
+def restore(b, saved, sleep=time.sleep):
+    """Send each light its saved state, read back, resend only the ones that don't match (up to
+    RESTORE_TRIES times), then resend every light once more. Returns (light IDs not confirmed by
+    the last read-back, number of mismatch resends)."""
+    order = sorted(saved, key=lambda i: (len(i), i))
+    pending, resent = list(order), 0
+    for attempt in range(RESTORE_TRIES + 1):
+        if attempt:
+            resent += len(pending)
+        _send_restores(b, saved, pending)
+        sleep(RESTORE_SETTLE)
+        try:
+            current = b.get_lights()
+            pending = [i for i in pending if not _matches(current[i]['state'], saved[i])]
+        except Exception as e:
+            print(f"[Lights] Could not read back light state ({e}).")
+            break
+        if not pending:
+            break
+    # The read-back may show what the bridge sent rather than what the bulb did
+    _send_restores(b, saved, order)
+    return pending, resent
 
 def trigger_effect(b, group_id, event_type, sleep=time.sleep):
     if event_type not in EFFECTS:
@@ -98,10 +188,9 @@ def trigger_effect(b, group_id, event_type, sleep=time.sleep):
         return
 
     # Off lights mean the user is asleep: never turn them on for an alert.
-    # If we can't read the state, skip too rather than risk waking them.
+    # If we can't read the state, skip too rather than risk waking them (or not restoring).
     try:
-        state = b.get_group(group_id)
-        lights_on = state['state']['any_on']
+        lights_on, saved = snapshot(b, group_id)
     except Exception as e:
         print(f"[Lights] Could not read light state ({e}). Skipping alert: {event_type}")
         return
@@ -127,15 +216,22 @@ def trigger_effect(b, group_id, event_type, sleep=time.sleep):
         print(f"[Lights] ERROR triggering effect: {e}")
     finally:
         try:
-            # Stop any ongoing alert and reset to white
+            # Stop any ongoing alert
             set_group(b, group_id, {'alert': 'none'})
-            sleep(0.3)
-            set_group(b, group_id, DEFAULT_WHITE)
-            sleep(0.5)
-            set_group(b, group_id, DEFAULT_WHITE)
-            print(f"[Lights] Reset to white after: {event_type}")
         except Exception as e:
-            print(f"[Lights] ERROR resetting to white: {e}")
+            print(f"[Lights] ERROR stopping the alert: {e}")
+        sleep(0.3)
+        try:
+            # Put every light back the way it was before the flash
+            failed, resent = restore(b, saved, sleep)
+            note = f", {resent} resent" if resent else ""
+            if failed:
+                print(f"[Lights] Restored {len(saved) - len(failed)}/{len(saved)} lights after: {event_type}"
+                      f"{note}; not confirmed: {', '.join(failed)}")
+            else:
+                print(f"[Lights] Restored {len(saved)} lights after: {event_type}{note}")
+        except Exception as e:
+            print(f"[Lights] ERROR restoring lights: {e}")
 
         sleep(COOLDOWN_DURATION)
 
