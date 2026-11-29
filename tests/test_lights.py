@@ -176,6 +176,15 @@ class PairBridgeTest(unittest.TestCase):
         self.assertIn("The bridge rejected the saved key.", out)
         self.assertIn("[Lights] Connected to Hue bridge at 192.0.2.1.", out)
 
+    def test_missing_phue_is_not_retried(self):
+        def connect(ip, key_path):
+            raise ImportError("No module named 'phue'")
+
+        sleep = RecordingSleep()
+        with self.assertRaises(ImportError), redirect_stdout(io.StringIO()):
+            lights.pair_bridge("192.0.2.1", self.key_path, connect, sleep)
+        self.assertEqual(sleep.calls, [])
+
 
 if __name__ == '__main__':
     unittest.main()

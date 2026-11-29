@@ -65,6 +65,8 @@ def pair_bridge(bridge_ip, key_path=HUE_KEY_PATH, connect=get_bridge, sleep=time
                 continue  # reconnect with a fresh Bridge so the new key is used
             print(f"[Lights] Connected to Hue bridge at {bridge_ip}.")
             return b
+        except ImportError:
+            raise  # phue not installed: crash at startup like before, don't retry forever
         except PhueRegistrationException:
             print(f"[Lights] Waiting for the bridge button to be pressed... (retrying in {PAIRING_RETRY_DELAY}s)")
         except Exception as e:
