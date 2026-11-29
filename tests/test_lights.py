@@ -222,6 +222,21 @@ class AlertWorkerTest(unittest.TestCase):
         self.assertEqual(colours, [lights.EFFECTS['follow'], lights.EFFECTS['raid']])
         self.assertIn("[Lights] Alert worker started.", out.getvalue())
 
+    def test_passes_configured_flash_through(self):
+        b, q, sleep = FakeBridge(), queue.Queue(), RecordingSleep()
+        flash = {'effects': lights.make_effects({'raid': 4321}), 'pulse_count': 1, 'cooldown': 9}
+        with redirect_stdout(io.StringIO()):
+            threading.Thread(target=lights.alert_worker, args=(q, b, GROUP, sleep), kwargs=flash,
+                             daemon=True).start()
+            q.put('raid')
+            deadline = time.monotonic() + 5
+            while q.unfinished_tasks and time.monotonic() < deadline:
+                time.sleep(0.01)
+        self.assertEqual(q.unfinished_tasks, 0)
+        self.assertEqual(b.sent[0], (GROUP, dict(lights.EFFECTS['raid'], hue=4321)))
+        self.assertEqual(b.sent.count((GROUP, {'alert': 'select'})), 1)
+        self.assertEqual(sleep.calls[-1], 9)
+
     def test_flood_waiting_in_queue_flashes_once_per_type(self):
         b, q = FakeBridge(), lights.AlertQueue()
         with redirect_stdout(io.StringIO()):
