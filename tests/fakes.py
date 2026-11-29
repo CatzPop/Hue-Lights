@@ -1,9 +1,9 @@
-"""Test doubles: a fake Hue bridge (phue surface), a fake socket client and a sleep recorder."""
+"""Test doubles: a fake Hue bridge (hue.Bridge surface), a fake socket client and a sleep recorder."""
 import random
 
 
 class FakeBridge:
-    """Stands in for phue.Bridge. Group commands always "succeed", like the real bridge,
+    """Stands in for hue.Bridge. Group commands always "succeed", like the real bridge,
     but a chosen share of them can be silently dropped (never reach the lights).
 
     drop_share: 0.0-1.0. With seed=None the drops are evenly spread and exact

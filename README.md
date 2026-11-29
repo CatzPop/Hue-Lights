@@ -12,7 +12,7 @@ Flashes a Philips Hue room/zone when you get stream alerts through Streamlabs: f
 No files to upload and no coding. Details are in [Hosting on Pelican](#hosting-on-pelican) below.
 
 ## Requirements
-- Python 3.8+
+- Python 3.10+
 - A Philips Hue bridge on the same network as the machine running this
 - A Streamlabs account (Socket API token)
 

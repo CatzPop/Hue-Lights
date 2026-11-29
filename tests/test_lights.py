@@ -25,10 +25,10 @@ def run(fn, *args, **kwargs):
 
 class ImportTest(unittest.TestCase):
     def test_imports_have_no_side_effects(self):
-        # Fresh interpreter: importing must not pair, read settings, need phue/socketio or print.
+        # Fresh interpreter: importing must not pair, read settings, open a session, need socketio or print.
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import lights, handlers; "
-                "print(sorted(m for m in ('settings', 'config', 'phue', 'socketio') if m in sys.modules)); "
-                "import app; print(sorted(m for m in ('phue', 'socketio') if m in sys.modules))")
+                "print(sorted(m for m in ('settings', 'config', 'hue', 'requests', 'socketio') if m in sys.modules)); "
+                "import app; print(sorted(m for m in ('hue', 'requests', 'socketio') if m in sys.modules))")
         result = subprocess.run([sys.executable, "-I", "-c", code, ROOT],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -157,8 +157,9 @@ class PairBridgeTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_retries_then_repairs_rejected_key(self):
+        import hue
         rejected, good = FakeBridge(unauthorized=True), FakeBridge()
-        attempts = [OSError("timed out"), rejected, good]
+        attempts = [hue.HueError("timed out"), rejected, good]
 
         def connect(ip, key_path):
             self.assertEqual((ip, key_path), ("192.0.2.1", self.key_path))
@@ -176,9 +177,35 @@ class PairBridgeTest(unittest.TestCase):
         self.assertIn("The bridge rejected the saved key.", out)
         self.assertIn("[Lights] Connected to Hue bridge at 192.0.2.1.", out)
 
-    def test_missing_phue_is_not_retried(self):
+    def test_waits_for_button_then_connects(self):
+        import hue
+        good = FakeBridge()
+        attempts = [hue.RegistrationError("not pressed"), good]
+
         def connect(ip, key_path):
-            raise ImportError("No module named 'phue'")
+            item = attempts.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        sleep = RecordingSleep()
+        b, out = run(lights.pair_bridge, "192.0.2.1", self.key_path, connect, sleep)
+        self.assertIs(b, good)
+        self.assertEqual(sleep.calls, [lights.PAIRING_RETRY_DELAY])
+        self.assertIn("Waiting for the bridge button to be pressed", out)
+
+    def test_bugs_are_not_retried_as_unreachable(self):
+        def connect(ip, key_path):
+            raise AttributeError("bug in the client")
+
+        sleep = RecordingSleep()
+        with self.assertRaises(AttributeError), redirect_stdout(io.StringIO()):
+            lights.pair_bridge("192.0.2.1", self.key_path, connect, sleep)
+        self.assertEqual(sleep.calls, [])
+
+    def test_missing_requests_is_not_retried(self):
+        def connect(ip, key_path):
+            raise ImportError("No module named 'requests'")
 
         sleep = RecordingSleep()
         with self.assertRaises(ImportError), redirect_stdout(io.StringIO()):

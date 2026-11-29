@@ -3,7 +3,7 @@ import time
 
 # --- CONFIG ---
 # BRIDGE_IP and GROUP_ID are read in app.main() and passed in, so importing
-# this module has no side effects (no settings read, no phue needed).
+# this module has no side effects (no settings read, no network).
 current_folder = os.path.dirname(os.path.abspath(__file__))
 HUE_KEY_PATH = os.path.join(current_folder, '.python_hue')
 
@@ -27,8 +27,8 @@ EFFECTS = {
 }
 
 def get_bridge(bridge_ip, key_path=HUE_KEY_PATH):
-    from phue import Bridge
-    b = Bridge(bridge_ip, config_file_path=key_path)
+    import hue  # needs requests; imported here so importing lights stays side-effect free
+    b = hue.Bridge(bridge_ip, key_path)
     b.connect()
     return b
 
@@ -44,11 +44,7 @@ def pair_bridge(bridge_ip, key_path=HUE_KEY_PATH, connect=get_bridge, sleep=time
     """Connect to the bridge, pairing on first run if there's no saved key yet.
     Blocks until the bridge button is pressed (or the bridge is reachable).
     Re-pairs if the bridge rejects the saved key (e.g. after a bridge reset)."""
-    try:
-        from phue import PhueRegistrationException
-    except ImportError:  # only so tests can run without phue installed
-        class PhueRegistrationException(Exception):
-            pass
+    import hue
     if not os.path.exists(key_path):
         print("==============================================")
         print("[Lights] No Hue bridge key found (first run).")
@@ -65,11 +61,9 @@ def pair_bridge(bridge_ip, key_path=HUE_KEY_PATH, connect=get_bridge, sleep=time
                 continue  # reconnect with a fresh Bridge so the new key is used
             print(f"[Lights] Connected to Hue bridge at {bridge_ip}.")
             return b
-        except ImportError:
-            raise  # phue not installed: crash at startup like before, don't retry forever
-        except PhueRegistrationException:
+        except hue.RegistrationError:
             print(f"[Lights] Waiting for the bridge button to be pressed... (retrying in {PAIRING_RETRY_DELAY}s)")
-        except Exception as e:
+        except hue.HueError as e:
             print(f"[Lights] Could not reach the Hue bridge at {bridge_ip}: {e} (retrying in {PAIRING_RETRY_DELAY}s)")
         sleep(PAIRING_RETRY_DELAY)
 
@@ -92,8 +86,7 @@ def print_groups(b, group_id):
               f"Set GROUP_ID to one of the IDs above.")
 
 def set_group(b, group_id, state):
-    """Send a state to group_id and print any errors the bridge returns
-    (phue only logs them, so they'd otherwise be invisible)."""
+    """Send a state to group_id (paced by hue.Bridge) and print any errors the bridge returns."""
     for response in b.set_group(group_id, state) or []:
         for item in response if isinstance(response, list) else [response]:
             if isinstance(item, dict) and 'error' in item:

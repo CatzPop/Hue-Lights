@@ -1,7 +1,7 @@
-from phue import Bridge
 import os
 import time
 import settings
+import hue
 
 BRIDGE_IP = settings.require("BRIDGE_IP")
 
@@ -20,8 +20,8 @@ input()
 
 print("Attempting to connect to bridge...")
 try:
-    b = Bridge(BRIDGE_IP, config_file_path=HUE_KEY_PATH)
-    b.connect()
+    b = hue.Bridge(BRIDGE_IP, HUE_KEY_PATH)
+    b.connect()  # reuses a saved key, otherwise registers and saves one
     print("")
     print("SUCCESS! Bridge registered and credentials saved.")
     print("You can now start the main app normally.")

@@ -1,4 +1,4 @@
-phue
-python-socketio[client]
-websocket-client
-requests
+# Pinned: the Pelican egg runs `pip install -U` on every start. Versions known to work on the server.
+python-socketio[client]==5.18.1
+websocket-client==1.9.2
+requests==2.34.2
