@@ -248,6 +248,19 @@
                 "between:0,60"
             ],
             "sort": 16
+        },
+        {
+            "name": "Flash Mode",
+            "description": "pulse (default) or signaling: the bridge flashes each light itself and the light returns by itself. Falls back to pulse if a light doesn't support it.",
+            "env_variable": "FLASH_MODE",
+            "default_value": "pulse",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "in:pulse,signaling"
+            ],
+            "sort": 17
         }
     ]
 }

@@ -48,6 +48,7 @@ Optional settings, set like the others (environment/egg variable or `config.py`)
 | `COLOR_STARTUP` | `8000` | Colour flashed once on startup |
 | `PULSE_COUNT` | `1` | Pulses per alert (1–10) |
 | `COOLDOWN_SECONDS` | `1` | Pause after each alert (0–60 seconds) |
+| `FLASH_MODE` | `pulse` | `pulse` or `signaling`. `signaling` has the bridge flash each light itself (Hue's own timing; the light returns by itself). It falls back to `pulse` if a light doesn't support it or the bridge errors |
 
 Colours are Hue hue values from 0 to 65535: 0 red, 8000 orange, 25500 green, 45000 blue, 50000 purple. After an alert each light goes back to the brightness and colour it had before. The pulse speed is fixed so the bridge doesn't drop commands.
 
@@ -57,7 +58,7 @@ This repo includes its own Pelican egg (`PLCN_v3` format): [`egg-hue-lights.json
 1. Admin → Eggs → **Import** and choose `egg-hue-lights.json`.
 2. Create a server with the **Hue Lights** egg and fill in its variables:
    - **Streamlabs Token**, **Hue Bridge IP**, **Hue Group ID**
-   - Optional: the alert **Colours**, **Pulse Count** and **Cooldown Seconds** (see [Customizing](#customizing))
+   - Optional: the alert **Colours**, **Pulse Count**, **Cooldown Seconds** and **Flash Mode** (see [Customizing](#customizing))
    - **Git Repo Address** / **Branch**: leave as-is unless you use your own fork
    - **Auto Update**: `1` pulls the latest code on every restart
 

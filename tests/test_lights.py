@@ -132,6 +132,73 @@ class TriggerEffectTest(unittest.TestCase):
         self.assertIn("Could not read light state", out)
 
 
+class SignalingTest(unittest.TestCase):
+    def flash(self, b, **kwargs):
+        sleep = RecordingSleep()
+        _, out = run(lights.trigger_effect, b, GROUP, 'raid', sleep, flash_mode='signaling', **kwargs)
+        return sleep, out
+
+    def test_signals_each_lit_light_and_sends_no_v1_commands(self):
+        b = FakeBridge()
+        sleep, _ = self.flash(b)
+        xy = lights.hue_to_xy(lights.EFFECTS['raid']['hue'])
+        self.assertEqual(b.signaled, [(f'v2-{i}', 1500, xy) for i in '123'])  # light 4 is off
+        self.assertEqual((b.sent, b.light_sent), ([], []))
+        self.assertEqual(sleep.calls, [1.5, 1])
+
+    def test_duration_follows_pulse_count_and_cooldown(self):
+        b = FakeBridge()
+        sleep, _ = self.flash(b, pulse_count=2, cooldown=4)
+        self.assertEqual({d for _, d, _ in b.signaled}, {3000})
+        self.assertEqual(sleep.calls, [3.0, 4])
+
+    def test_unsupported_light_falls_back_to_pulse(self):
+        b = FakeBridge(signal_lights={'1': 'v2-1', '2': 'v2-2'})
+        _, out = self.flash(b)
+        self.assertEqual(b.signaled, [])
+        self.assertEqual(b.sent[0], (GROUP, lights.EFFECTS['raid']))
+        self.assertEqual(shown(b.lights), shown(default_lights()))
+        self.assertIn("support signaling", out)
+
+    def test_v2_error_falls_back_to_pulse(self):
+        b = FakeBridge(signal_error=True)
+        _, out = self.flash(b)
+        self.assertEqual(b.sent[0], (GROUP, lights.EFFECTS['raid']))
+        self.assertEqual(shown(b.lights), shown(default_lights()))
+        self.assertIn("Signaling unavailable", out)
+
+    def test_signal_failing_midway_falls_back_to_pulse(self):
+        b = FakeBridge()
+        original = b.signal_light
+
+        def flaky(v2_id, duration_ms, xy):
+            if v2_id == 'v2-2':
+                raise OSError('boom')
+            original(v2_id, duration_ms, xy)
+        b.signal_light = flaky
+        _, out = self.flash(b)
+        self.assertEqual(len(b.signaled), 1)
+        self.assertEqual(b.sent[0], (GROUP, lights.EFFECTS['raid']))
+        self.assertIn("Signaling light 2 failed", out)
+
+    def test_default_mode_never_uses_v2(self):
+        b = FakeBridge()
+        run(lights.trigger_effect, b, GROUP, 'raid', RecordingSleep())
+        self.assertEqual(b.signaled, [])
+
+    def test_off_lights_still_skip(self):
+        b = FakeBridge(any_on=False)
+        self.flash(b)
+        self.assertEqual((b.signaled, b.sent), ([], []))
+
+    def test_hue_to_xy(self):
+        red, green, blue = (lights.hue_to_xy(h) for h in (0, 25500, 46920))
+        self.assertAlmostEqual(red[0], 0.70, delta=0.02)
+        self.assertGreater(green[1], 0.6)
+        self.assertLess(blue[1], 0.1)
+        self.assertEqual(lights.hue_to_xy(0), lights.hue_to_xy(65535))
+
+
 class RestoreTest(unittest.TestCase):
     def test_scenes_come_back_with_drops(self):
         # Random drops of a quarter of all writes (flash and restore alike), many seeds
@@ -221,6 +288,17 @@ class AlertWorkerTest(unittest.TestCase):
         colours = [state for _, state in b.sent if state.get('sat') == 255]
         self.assertEqual(colours, [lights.EFFECTS['follow'], lights.EFFECTS['raid']])
         self.assertIn("[Lights] Alert worker started.", out.getvalue())
+
+    def test_worker_passes_flash_mode(self):
+        b, q = FakeBridge(), queue.Queue()
+        with redirect_stdout(io.StringIO()):
+            threading.Thread(target=lights.alert_worker, args=(q, b, GROUP, RecordingSleep()),
+                             kwargs={'flash_mode': 'signaling'}, daemon=True).start()
+            q.put('raid')
+            deadline = time.monotonic() + 5
+            while q.unfinished_tasks and time.monotonic() < deadline:
+                time.sleep(0.01)
+        self.assertEqual(len(b.signaled), 3)
 
     def test_passes_configured_flash_through(self):
         b, q, sleep = FakeBridge(), queue.Queue(), RecordingSleep()

@@ -62,7 +62,8 @@ def main():
     group_id = config["GROUP_ID"]
     streamlabs_token = config["STREAMLABS_TOKEN"]
     effects = lights.make_effects({name: config[f"COLOR_{name.upper()}"] for name in lights.EFFECTS})
-    flash = {'effects': effects, 'pulse_count': config["PULSE_COUNT"], 'cooldown': config["COOLDOWN_SECONDS"]}
+    flash = {'effects': effects, 'pulse_count': config["PULSE_COUNT"], 'cooldown': config["COOLDOWN_SECONDS"],
+             'flash_mode': config["FLASH_MODE"]}
 
     seen_followers = handlers.init_followers()
     socket_url = f"https://sockets.streamlabs.com?token={streamlabs_token}"

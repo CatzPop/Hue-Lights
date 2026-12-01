@@ -50,9 +50,9 @@ class FakeSession:
         self.calls = []
         self.clock = clock
 
-    def request(self, method, url, data=None, timeout=None):
+    def request(self, method, url, data=None, timeout=None, headers=None, verify=True):
         self.calls.append({'method': method, 'url': url, 'data': None if data is None else json.loads(data),
-                           'timeout': timeout, 'at': self.clock() if self.clock else None})
+                           'timeout': timeout, 'headers': headers, 'verify': verify, 'at': self.clock() if self.clock else None})
         reply = self.replies.pop(0) if self.replies else self.default
         if isinstance(reply, Exception):
             raise reply
@@ -173,6 +173,53 @@ class RequestTest(unittest.TestCase):
         with self.assertRaises(hue.HueError):
             make_bridge(session).set_group(GROUP, {'alert': 'select'})
         self.assertEqual(len(session.calls), 1)
+
+
+V2_LIGHTS = {'errors': [], 'data': [
+    {'id': 'aaa', 'id_v1': '/lights/9', 'signaling': {'signal_values': ['no_signal', 'on_off', 'on_off_color']}},
+    {'id': 'bbb', 'id_v1': '/lights/10', 'signaling': {'signal_values': ['no_signal', 'on_off']}},
+    {'id': 'ccc', 'id_v1': '/lights/11'},
+    {'id': 'ddd', 'signaling': {'signal_values': ['on_off_color']}},
+]}
+
+
+class V2Test(unittest.TestCase):
+    def bridge(self, *replies):
+        self.session = FakeSession(list(replies))
+        b = hue.Bridge(IP, os.devnull, session=self.session, pacer=hue.Pacer(clock=FakeClock(), sleep=lambda s: None))
+        b.username = 'secretkey'
+        return b
+
+    def test_get_signal_lights_maps_v1_to_v2_ids(self):
+        b = self.bridge(V2_LIGHTS)
+        self.assertEqual(b.get_signal_lights(), {'9': 'aaa'})
+        call = self.session.calls[0]
+        self.assertEqual((call['method'], call['url']), ('GET', f'https://{IP}/clip/v2/resource/light'))
+        self.assertEqual((call['headers'], call['verify'], call['timeout']),
+                         ({'hue-application-key': 'secretkey'}, False, hue.TIMEOUT))
+
+    def test_signal_light_body(self):
+        b = self.bridge({'errors': [], 'data': [{'rid': 'aaa'}]})
+        b.signal_light('aaa', 1500, (0.7, 0.3))
+        call = self.session.calls[0]
+        self.assertEqual((call['method'], call['url']), ('PUT', f'https://{IP}/clip/v2/resource/light/aaa'))
+        self.assertEqual(call['data'], {'signaling': {'signal': 'on_off_color', 'duration': 1500,
+                                                      'colors': [{'xy': {'x': 0.7, 'y': 0.3}}]}})
+
+    def test_v2_errors_raise_without_the_key(self):
+        for reply in ({'errors': [{'description': 'bad secretkey'}]}, requests.ConnectionError('https://x/secretkey')):
+            b = self.bridge(reply)
+            with self.assertRaises(hue.HueError) as cm:
+                b.signal_light('aaa', 1500, (0.7, 0.3))
+            self.assertNotIn('secretkey', str(cm.exception))
+
+    def test_get_retries_once_signal_write_does_not(self):
+        b = self.bridge(requests.ConnectionError('x'), V2_LIGHTS)
+        self.assertEqual(b.get_signal_lights(), {'9': 'aaa'})
+        b = self.bridge(requests.ConnectionError('x'), {'errors': [], 'data': []})
+        with self.assertRaises(hue.HueError):
+            b.signal_light('aaa', 1500, (0.7, 0.3))
+        self.assertEqual(len(self.session.calls), 1)
 
 
 class PacerTest(unittest.TestCase):

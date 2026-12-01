@@ -85,6 +85,15 @@ class OptionalTest(unittest.TestCase):
             self.assertIn("'X_SET'", str(cm.exception.code))
 
 
+class FlashModeTest(unittest.TestCase):
+    def test_default_and_values(self):
+        self.assertEqual(load(BASE)['FLASH_MODE'], 'pulse')
+        self.assertEqual(load(dict(BASE, FLASH_MODE=' Signaling '))['FLASH_MODE'], 'signaling')
+
+    def test_bad_value(self):
+        self.assertIn("'FLASH_MODE' must be one of pulse, signaling", errors(dict(BASE, FLASH_MODE='strobe')))
+
+
 class NamesInSyncTest(unittest.TestCase):
     def test_every_setting_in_egg_config_example_and_readme(self):
         with open(os.path.join(ROOT, 'egg-hue-lights.json'), encoding='utf-8') as f:
@@ -93,7 +102,7 @@ class NamesInSyncTest(unittest.TestCase):
             example = set(re.findall(r'^#?\s*([A-Z_]+)\s*=', f.read(), re.M))
         with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as f:
             readme = f.read()
-        for name in list(BASE) + list(settings.OPTIONAL):
+        for name in list(BASE) + list(settings.OPTIONAL) + list(settings.CHOICES):
             self.assertIn(name, egg)
             self.assertIn(name, example)
             self.assertIn(f"`{name}`", readme)

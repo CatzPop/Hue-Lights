@@ -35,6 +35,18 @@ EFFECTS = {
     'startup':      {'hue': 8000,  'sat': 255, 'bri': 254, 'transitiontime': 4},
 }
 
+def hue_to_xy(hue):
+    """CIE xy of a fully saturated, full brightness Hue hue value (0-65535), for v2 colours."""
+    h = hue / 65535 * 6
+    c = 1 - abs(h % 2 - 1)
+    r, g, bl = [(1, c, 0), (c, 1, 0), (0, 1, c), (0, c, 1), (c, 0, 1), (1, 0, c)][int(h) % 6]
+    r, g, bl = [((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in (r, g, bl)]
+    x = r * 0.664511 + g * 0.154324 + bl * 0.162028
+    y = r * 0.283881 + g * 0.668433 + bl * 0.047685
+    z = r * 0.000088 + g * 0.072310 + bl * 0.986039
+    total = x + y + z
+    return round(x / total, 4), round(y / total, 4)
+
 def get_bridge(bridge_ip, key_path=HUE_KEY_PATH):
     import hue  # needs requests; imported here so importing lights stays side-effect free
     b = hue.Bridge(bridge_ip, key_path)
@@ -188,8 +200,31 @@ def make_effects(colours):
     """EFFECTS with each alert type's hue replaced by colours[type] (types not in colours keep theirs)."""
     return {name: dict(effect, hue=colours.get(name, effect['hue'])) for name, effect in EFFECTS.items()}
 
+def _signal(b, saved, effect, pulse_count, sleep):
+    """Flash the lights in `saved` with the v2 `signaling` effect; the bridge flashes and restores them.
+    Returns True when every light was signaled, False when the caller should use the pulse path
+    (nothing sent, or a light failed: those signaled so far finish on their own)."""
+    try:
+        v2_ids = b.get_signal_lights()
+    except Exception as e:
+        print(f"[Lights] Signaling unavailable ({e}). Using the pulse flash.")
+        return False
+    if not saved or any(i not in v2_ids for i in saved):
+        print("[Lights] Some lights don't support signaling. Using the pulse flash.")
+        return False
+    xy = hue_to_xy(effect['hue'])
+    duration = int(PULSE_DELAY * 1000 * pulse_count)
+    for light_id in sorted(saved, key=lambda i: (len(i), i)):
+        try:
+            b.signal_light(v2_ids[light_id], duration, xy)
+        except Exception as e:
+            print(f"[Lights] Signaling light {light_id} failed ({e}). Using the pulse flash.")
+            return False
+    sleep(duration / 1000)
+    return True
+
 def trigger_effect(b, group_id, event_type, sleep=time.sleep, effects=None,
-                   pulse_count=PULSE_COUNT, cooldown=COOLDOWN_DURATION):
+                   pulse_count=PULSE_COUNT, cooldown=COOLDOWN_DURATION, flash_mode='pulse'):
     effects = EFFECTS if effects is None else effects
     if event_type not in effects:
         print(f"[Lights] Alert type '{event_type}' has no configured effect. Skipping.")
@@ -207,6 +242,10 @@ def trigger_effect(b, group_id, event_type, sleep=time.sleep, effects=None,
         return
 
     print(f"[Lights] Triggering alert: {event_type}")
+
+    if flash_mode == 'signaling' and _signal(b, saved, effects[event_type], pulse_count, sleep):
+        sleep(cooldown)
+        return
 
     try:
         # Set the alert color first
@@ -314,12 +353,12 @@ class AlertQueue:
             return len(self._waiting) + self._taken
 
 def alert_worker(alert_queue, b, group_id, sleep=time.sleep, effects=None,
-                 pulse_count=PULSE_COUNT, cooldown=COOLDOWN_DURATION):
+                 pulse_count=PULSE_COUNT, cooldown=COOLDOWN_DURATION, flash_mode='pulse'):
     print("[Lights] Alert worker started.")
     while True:
         event_type = alert_queue.get()
         try:
-            trigger_effect(b, group_id, event_type, sleep, effects, pulse_count, cooldown)
+            trigger_effect(b, group_id, event_type, sleep, effects, pulse_count, cooldown, flash_mode)
         except Exception as e:
             print(f"[Lights] Unhandled error in alert worker: {e}")
         finally:

@@ -18,6 +18,11 @@ OPTIONAL = {
     'COOLDOWN_SECONDS':   (1,     float, 0, 60),
 }
 
+# Optional settings with a fixed list of values: name -> (default, allowed)
+CHOICES = {
+    'FLASH_MODE': ('pulse', ('pulse', 'signaling')),
+}
+
 TOKEN_PLACEHOLDER = "PASTE_YOUR_TOKEN_HERE"
 
 
@@ -98,6 +103,13 @@ def load():
         values[name], error = _number(name, value, kind, lowest, highest)
         if error:
             errors.append(error)
+
+    for name, (default, allowed) in CHOICES.items():
+        value = _raw(name)
+        value = default if value is None else value.lower()
+        values[name] = value
+        if value not in allowed:
+            errors.append(f"'{name}' must be one of {', '.join(allowed)}, got '{value}'.")
 
     if errors:
         raise SystemExit("\n".join(f"[Settings] {e}" for e in errors))

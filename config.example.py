@@ -27,3 +27,6 @@ GROUP_ID = 1
 # PULSE_COUNT = 1
 # Pause after each alert before the next one starts, in seconds (0-60)
 # COOLDOWN_SECONDS = 1
+# "pulse" (default): set the colour, pulse the room, restore each light. "signaling": the bridge flashes each light
+# itself (v2 API, Hue's own timing, the light returns by itself). Lights without support use "pulse".
+# FLASH_MODE = "pulse"

@@ -11,6 +11,7 @@ import threading
 import time
 
 import requests
+import urllib3
 
 # (connect, read) seconds for every request, so a hung bridge can't block the worker forever
 TIMEOUT = (3, 10)
@@ -19,6 +20,9 @@ TIMEOUT = (3, 10)
 GROUP_GAP = 1.0
 LIGHT_GAP = 0.1
 DEVICE_TYPE = 'python_hue'  # same name phue registered with
+
+# The v2 API is https on the bridge's self-signed certificate, so it can't be verified
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
 class HueError(Exception):
@@ -106,6 +110,26 @@ class Bridge:
             # from None: the chained exception's text holds the URL, which holds the key
             raise HueError(self._scrub(f'{method} {path}: {e}')) from None
 
+    def _request_v2(self, method, path, data=None):
+        """One v2 call. Returns the reply's `data` list; raises HueError on any failure or v2 error."""
+        url = f'https://{self.ip}/clip/v2{path}'
+        body = None if data is None else json.dumps(data)
+        try:
+            response = self.session.request(method, url, data=body, timeout=self.timeout,
+                                            headers={'hue-application-key': self.username or ''}, verify=False)
+            reply = response.json()
+        except ValueError:
+            raise HueError(self._scrub(f'v2 {method} {path}: bridge sent a non-JSON reply')) from None
+        except requests.RequestException as e:
+            raise HueError(self._scrub(f'v2 {method} {path}: {e}')) from None
+        if not isinstance(reply, dict):
+            raise HueError(f'v2 {method} {path}: unexpected reply')
+        if reply.get('errors'):
+            first = reply['errors'][0]
+            text = first.get('description', first) if isinstance(first, dict) else first
+            raise HueError(self._scrub(f'v2 {method} {path}: {text}'))
+        return reply.get('data') or []
+
     def _scrub(self, text):
         """Hide the bridge key: error messages end up in the server console."""
         return text.replace(self.username, '<key>') if self.username else text
@@ -154,3 +178,28 @@ class Bridge:
     def set_light(self, light_id, state):
         """Send a state to one light. Returns the bridge's reply (errors included)."""
         return self._write(False, 'PUT', f'/api/{self.username}/lights/{light_id}/state', state)
+
+    def _get_v2(self, path):
+        # Same single retry as v1 reads
+        try:
+            return self._request_v2('GET', path)
+        except HueError:
+            return self._request_v2('GET', path)
+
+    def get_signal_lights(self):
+        """{v1 light ID: v2 light ID} for every light that supports the `on_off_color` signal. Raises HueError."""
+        found = {}
+        for light in self._get_v2('/resource/light'):
+            try:
+                v1 = str(light['id_v1']).rsplit('/', 1)[-1]
+                if 'on_off_color' in light['signaling']['signal_values']:
+                    found[v1] = light['id']
+            except (KeyError, TypeError, AttributeError):
+                continue  # no id_v1 or no signaling support
+        return found
+
+    def signal_light(self, v2_id, duration_ms, xy):
+        """Flash one light with `on_off_color` for duration_ms; the bridge restores the light itself. Raises HueError."""
+        body = {'signaling': {'signal': 'on_off_color', 'duration': int(duration_ms),
+                              'colors': [{'xy': {'x': xy[0], 'y': xy[1]}}]}}
+        self.pacer.send(False, lambda: self._request_v2('PUT', f'/resource/light/{v2_id}', body))

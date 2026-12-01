@@ -44,7 +44,8 @@ class FakeBridge:
 
     def __init__(self, groups=None, any_on=True, drop_share=0.0, seed=None,
                  unauthorized=False, error=None, fail_on=(), lights=None, members=None,
-                 report_sent=False, stuck=(), lights_error=False):
+                 report_sent=False, stuck=(), lights_error=False,
+                 signal_lights=None, signal_error=False):
         self.groups = groups if groups is not None else {'1': {'name': 'Office', 'type': 'Room'}}
         self.drop_share = drop_share
         self._rng = random.Random(seed) if seed is not None else None
@@ -60,6 +61,11 @@ class FakeBridge:
         self.report_sent = report_sent
         self.stuck = set(stuck)
         self.lights_error = lights_error  # get_lights returns a bridge error list
+        # v2 signaling: {v1 light ID: v2 ID} of lights that support it (default: every light); signal_error
+        # makes the v2 calls raise
+        self.signal_lights = signal_lights if signal_lights is not None else {i: f'v2-{i}' for i in self.lights}
+        self.signal_error = signal_error
+        self.signaled = []            # every (v2 ID, duration ms, xy) asked for
         self.sent = []                # every (group_id, state) asked for
         self.light_sent = []          # every (light_id, state) asked for
         self.applied = []             # group commands that reached the lights
@@ -136,6 +142,16 @@ class FakeBridge:
             self.dropped.append((light_id, dict(state)))
         self._apply_to(light_id, state, dropped)
         return [{'success': {f'/lights/{light_id}/state/{k}': v}} for k, v in state.items()]
+
+    def get_signal_lights(self):
+        if self.signal_error:
+            raise OSError("v2 unreachable")
+        return dict(self.signal_lights)
+
+    def signal_light(self, v2_id, duration_ms, xy):
+        if self.signal_error:
+            raise OSError("v2 unreachable")
+        self.signaled.append((v2_id, duration_ms, xy))
 
     def register_app(self):
         self.registered = True
